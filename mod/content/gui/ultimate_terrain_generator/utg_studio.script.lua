@@ -390,7 +390,7 @@ local TUNE_TIPS = {
 	talus = "Slopes of fallen rock piled up at the foot of the rock walls, at the steep angle loose stones settle at. They soften the bottom of the walls into aprons. Needs Rock walls. 0 % gives bare walls down to the ground; raise it for scree reaching higher up the walls. Prototype.",
 	rockSteps = "Steep rock walls where a hard rock layer lies above softer rock on a mountainside, tens of metres high, running along the layer and breaking off; gullies cut through them. Needs Rock layers above 0 %. 0 % gives no walls; raise it for more and higher walls. Pass floors stay free. Prototype.",
 	glacier = "Ice-age glaciers in the high mountains: they widened the upper valleys into broad troughs with flat, smooth floors and steep walls, and left sharp ridges between them. Only removes rock, never adds; the rivers and passes stay as they are. 0 % gives the valleys as rivers alone carve them; raise it for wider troughs. Mountain Range with Passes only.",
-	passCount = "How many passes cross the range: 50 % one, 100 % two (as before), 150 % three, 200 % four, 250 % five. The passes are spread over the width of the map. Mountain Range with Passes only.",
+	passCount = "How many passes cross the range (1 to 5; 2 as before). The passes are spread over the width of the map. Mountain Range with Passes only.",
 	passHeight = "How high the passes cross the range. Higher passes mean a longer climb at the same grade, so railways need more length (loops, longer ramps) to cross. 0 % gives the low passes of earlier versions. Mountain Range with Passes only.",
 	peaks = "How pointed the summits and crests of the high ground are. 0 % keeps the rounded tops of earlier versions; raise it for sharper peaks and narrower ridges. Valleys and low ground are not changed.",
 	valley = "How wide the flat valley floors along the rivers are. Wider valleys give more flat land beside the rivers for towns, stations and railways; at 0 % the valleys are narrow with steep sides.",
@@ -1670,10 +1670,13 @@ local StudioPanel = react.RegisterRecipe("UtgStudioPanel", function(params)
 			local tip = tipText and T(tipText) or nil
 			items[#items + 1] = styled("utg-field", H, {
 				label(TUNE_LABELS[key] or key, "utg-label-wide", tip),
-				builtin.Slider{ meta = { class = "utg-slider", tooltip = tip }, min = 0, max = maxPct, step = 5, pageStep = 25,
+				-- (a count slider, e.count: whole steps, shown as the count; the value is still a multiplier)
+				builtin.Slider{ meta = { class = "utg-slider", tooltip = tip }, min = e.count and math.floor(100 / e.count) or 0,
+					max = maxPct, step = e.count and math.floor(100 / e.count) or 5, pageStep = e.count and math.floor(100 / e.count) or 25,
 					value = st.tune[key], onValueChange = function(v) st.tune[key] = v; changed() end },
 				builtin.TextView{ meta = { class = "utg-value, font-scale-body" },
-					text = inactive[key] and "-" or string.format("%d %%", st.tune[key]) },
+					text = inactive[key] and "-" or (e.count and string.format("%d", math.floor(st.tune[key] * e.count / 100 + 0.5))
+						or string.format("%d %%", st.tune[key])) },
 			})
 		end
 		items[#items + 1] = help("Lakes need natural basins: above 100 % there may be no more.")
