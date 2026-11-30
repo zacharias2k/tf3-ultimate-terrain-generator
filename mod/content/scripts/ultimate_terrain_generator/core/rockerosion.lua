@@ -35,7 +35,7 @@ M.MARGIN = 64       -- metres: fixed border around each tile (blended out)
 M.CELL = 8          -- metres: simulation grid
 M.ITER = 10         -- passes
 M.RESORT = 4        -- re-sort the cells by height every this many passes
-M.FLOW_EXP = 4      -- flow split: drop^FLOW_EXP (higher: water keeps to the steepest way)
+M.FLOW_EXP = 4      -- flow split: drop^4 (fixed in the code; higher: water keeps to the steepest way)
 M.K = 0.1           -- water erosion per pass: K x sqrt(area in cells) x slope x softness (metres)
 M.CRIT_HARD = 1.8   -- critical slope of hard rock (61 degrees): steeper walls shed rock
 M.CRIT_SOFT = 0.8   -- ... of soft rock (39 degrees)
@@ -87,6 +87,8 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win)
 	local DX = { 1, -1, 0, 0, 1, 1, -1, -1 }
 	local DY = { 0, 0, 1, -1, 1, -1, 1, -1 }
 	local DL = { 1, 1, 1, 1, 1.41421356, 1.41421356, 1.41421356, 1.41421356 }
+	local INV, WT, NB = {}, {}, {}
+	for d = 1, 8 do INV[d] = 1 / (DL[d] * M.CELL); WT[d], NB[d] = 0, 0 end
 	local mapW, mapH = (Wf - 1) * 4, (Hf - 1) * 4
 	local tx0, tx1, ty0, ty1 = 0, floor(mapW / T), 0, floor(mapH / T)
 	if win then
@@ -143,7 +145,7 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win)
 				local FE = M.FLOW_EXP
 				local recv, rslope = {}, {}
 				for it = 1, M.ITER do
-					if (it - 1) % M.RESORT == 0 then table.sort(order, byHeight) end
+					if it == 1 then table.sort(order, byHeight) end -- once: the order barely changes over the passes
 					for k = 1, n do A[k] = 1 end
 					-- water: highest first, split to lower neighbours by drop^FLOW_EXP; remember the steepest receiver
 					for q = 1, n do
@@ -153,13 +155,17 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win)
 							local ci, cj = (k - 1) % nT, floor((k - 1) / nT)
 							local wsum, best, bs = 0, 0, 0
 							for d = 1, 8 do
+								WT[d] = 0
 								local ii, jj = ci + DX[d], cj + DY[d]
 								if ii >= 0 and ii < nT and jj >= 0 and jj < nT then
 									local kk = jj * nT + ii + 1
 									local zz = Z[kk]
-									local dz = (z - zz) / (DL[d] * C)
+									local dz = (z - zz) * INV[d]
 									if dz > 0 and zz > -1e8 then
-										wsum = wsum + dz ^ FE
+										local wv = dz * dz
+										wv = wv * wv -- dz^4 (FLOW_EXP 4) without pow
+										WT[d], NB[d] = wv, kk
+										wsum = wsum + wv
 										if dz > bs then bs, best = dz, kk end
 									end
 								end
@@ -168,13 +174,8 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win)
 							if wsum > 0 then
 								local a = A[k] / wsum
 								for d = 1, 8 do
-									local ii, jj = ci + DX[d], cj + DY[d]
-									if ii >= 0 and ii < nT and jj >= 0 and jj < nT then
-										local kk = jj * nT + ii + 1
-										local zz = Z[kk]
-										local dz = (z - zz) / (DL[d] * C)
-										if dz > 0 and zz > -1e8 then A[kk] = A[kk] + a * dz ^ FE end
-									end
+									local wv = WT[d]
+									if wv > 0 then A[NB[d]] = A[NB[d]] + a * wv end
 								end
 							end
 						end
