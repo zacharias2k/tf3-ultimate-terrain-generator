@@ -89,7 +89,6 @@ M.GLACIER_FLOOR = 380  -- metres: trough floor half-width for 1 km^2 of net accu
 M.GLACIER_MAX = 900    -- metres: widest floor half-width
 M.GLACIER_WALL = 1.0   -- trough wall slope at the outer edge of the wall zone (45 degrees)
 M.GLACIER_MIN_WALL = 200 -- metres: narrowest wall zone
-M.GLACIER_FOOT = -9   -- glacier tongues end at this share of the snow line's height
 M.GLACIER_RELAX = 4    -- smoothing passes of the trough floor and wall position
 M.GLACIER_MIN = 0.6e6 -- m^2: net accumulation area a channel needs to count as a glacier
 M.LIFT = 0.7       -- raised ground (plateaus) at lift 1, as a share of the Relief target height
@@ -485,12 +484,10 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 		-- only real glaciers: channel nodes with at least GLACIER_MIN of net accumulation area upstream
 		local seeds = { n = 0, x = {}, y = {}, node = {}, z = {}, half = {}, L = {} }
 		for k = 1, n do
-			-- the tongue thins out below the snow line and ends at GLACIER_FOOT of it (no troughs cut into the low hills)
-			local foot = smoothstep(M.GLACIER_FOOT * ela, ela, H[k])
 			-- (river nodes too: a trough floor lies at the river, else the river cut a gorge into it later)
-			if channel[k] and Q[k] >= M.GLACIER_MIN and foot > 0 then
+			if channel[k] and Q[k] >= M.GLACIER_MIN then
 				local id = seeds.n + 1
-				local half = min(M.GLACIER_MAX, M.GLACIER_FLOOR * sqrt(Q[k] / 1e6)) * glacier * foot
+				local half = min(M.GLACIER_MAX, M.GLACIER_FLOOR * sqrt(Q[k] / 1e6)) * glacier
 				seeds.n, seeds.node[id], seeds.z[id], seeds.half[id] = id, k, H[k], half
 				seeds.x[id], seeds.y[id] = ((k - 1) % w) * cell, floor((k - 1) / w) * cell
 				seeds.L[id] = max(M.GLACIER_MIN_WALL, 1.5 * half) -- wall zone
