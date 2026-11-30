@@ -360,6 +360,7 @@ local TUNE_LABELS = {
 	talus = "Scree",
 	rockErosion = "Rock erosion",
 	passHeight = "Pass height",
+	passCount = "Number of passes",
 }
 -- What each slider does on the map, in plain words for players new to terrain generation (owner 2026-10-13, REVIEW B2:
 -- "'Hill Country' and 'Hill Height' need at least a tooltip explaining what they do"). Each text follows the core's
@@ -388,6 +389,7 @@ local TUNE_TIPS = {
 	talus = "Slopes of fallen rock piled up at the foot of the rock walls, at the steep angle loose stones settle at. They soften the bottom of the walls into aprons. Needs Rock walls. 0 % gives bare walls down to the ground; raise it for scree reaching higher up the walls. Prototype.",
 	rockSteps = "Steep rock walls where a hard rock layer lies above softer rock on a mountainside, tens of metres high, running along the layer and breaking off; gullies cut through them. Needs Rock layers above 0 %. 0 % gives no walls; raise it for more and higher walls. Pass floors stay free. Prototype.",
 	glacier = "Ice-age glaciers in the high mountains: they widened the upper valleys into broad troughs with flat, smooth floors and steep walls, and left sharp ridges between them. Only removes rock, never adds; the rivers and passes stay as they are. 0 % gives the valleys as rivers alone carve them; raise it for wider troughs. Mountain Range with Passes only.",
+	passCount = "How many passes cross the range: 50 % one, 100 % two (as before), 150 % three, 200 % four, 250 % five. The passes are spread over the width of the map. Mountain Range with Passes only.",
 	passHeight = "How high the passes cross the range. Higher passes mean a longer climb at the same grade, so railways need more length (loops, longer ramps) to cross. 0 % gives the low passes of earlier versions. Mountain Range with Passes only.",
 	valley = "How wide the flat valley floors along the rivers are. Wider valleys give more flat land beside the rivers for towns, stations and railways; at 0 % the valleys are narrow with steep sides.",
 }
