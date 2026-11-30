@@ -13,10 +13,16 @@ Run:
     python tools/utg_run.py tools/cases/passes_ref.json --size 8000 --name quick
     python tools/utg_run.py tools/cases/passes_ref.json --set tune.gullies=0 --name no_gullies
 
+Close-ups at full 4 m resolution (metres from the south-west corner, east / north / side length):
+
+    python tools/utg_run.py tools/cases/passes_default.json --crop 12000,8000,1500
+    python tools/compare.py tools/out/ab.png tools/out/a_crop.png:before tools/out/b_crop.png:after
+
 Output in `tools/out/` (ignored by git):
 
 - `<name>_shade.png` hillshade with height tint (water, lowland, upland, rock, snow above 330 m)
 - `<name>_height.png` 16-bit heightmap, full 4 m resolution; metres = value / 16 - 1000
+- `<name>_crop.png` (with `--crop`) the close-up; enlarged by a whole factor when under 1024 px
 - `<name>_report.txt` the Report tab text, stage timings, height range
 - `<name>.json` the settings used
 

@@ -147,6 +147,21 @@ def shade(H, cell=4.0, snow=330.0):
     return (np.clip(rgb, 0, 1) * 255).astype(np.uint8)
 
 
+def save_crop(rgb, h, spec, path, cell=4.0, min_px=1024):
+    """Square crop of the north-up shaded image; X/Y/SIZE in metres, Y counted from the south edge."""
+    x, y, size = (float(v) for v in spec.split(","))
+    half = int(round(size / cell / 2))
+    col, row = int(round(x / cell)), (h - 1) - int(round(y / cell))
+    c0, r0 = max(0, col - half), max(0, row - half)
+    crop = rgb[r0:row + half, c0:col + half]
+    img = Image.fromarray(crop)
+    if 0 < img.width < min_px:  # small crops: enlarge (whole factor, sharp pixels) so 4 m texels stay visible
+        k = -(-min_px // img.width)
+        img = img.resize((img.width * k, img.height * k), Image.NEAREST)
+    img.save(path)
+    print(f"  crop {spec} m -> {os.path.basename(path)} ({crop.shape[1]} x {crop.shape[0]} nodes)")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("case", help="JSON file with settings (see tools/cases/)")
@@ -157,6 +172,9 @@ def main():
                     help="override a setting, e.g. --set relief=4 --set tune.gullies=1.5")
     ap.add_argument("--view", type=int, default=2048, help="width of the shaded PNG in pixels (0 = full size)")
     ap.add_argument("--no-height", action="store_true", help="skip the 16-bit heightmap PNG")
+    ap.add_argument("--crop", action="append", default=[], metavar="X,Y,SIZE",
+                    help="also write <name>_crop[_N].png: a square of SIZE metres centred on X (east) / Y (north) "
+                         "metres from the south-west corner, at full 4 m resolution (repeatable)")
     args = ap.parse_args()
 
     with open(args.case, encoding="utf-8") as f:
@@ -200,7 +218,10 @@ def main():
     if not args.no_height:
         Image.fromarray(U.astype(np.uint16)).save(base + "_height.png")
 
-    img = Image.fromarray(shade(H))
+    rgb = shade(H)
+    for n, spec in enumerate(args.crop):
+        save_crop(rgb, h, spec, base + ("_crop.png" if len(args.crop) == 1 else f"_crop_{n + 1}.png"))
+    img = Image.fromarray(rgb)
     if args.view and w > args.view:
         img = img.resize((args.view, round(args.view * h / w)), Image.LANCZOS)
     img.save(base + "_shade.png")
