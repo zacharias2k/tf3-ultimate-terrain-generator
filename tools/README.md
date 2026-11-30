@@ -15,8 +15,9 @@ Run:
 
 Close-ups at full 4 m resolution (metres from the south-west corner, east / north / side length):
 
-    python tools/utg_run.py tools/cases/passes_default.json --crop 12000,8000,1500
-    python tools/compare.py tools/out/ab.png tools/out/a_crop.png:before tools/out/b_crop.png:after
+    python tools/utg_run.py tools/cases/passes_default.json --name before --crop 12000,8000,1500
+    python tools/utg_run.py tools/cases/passes_default.json --name after --set tune.gullies=0 --crop 12000,8000,1500
+    python tools/compare.py tools/out/ab.png tools/out/before_crop.png:before tools/out/after_crop.png:"erosion 0"
 
 Output in `tools/out/` (ignored by git):
 
