@@ -376,7 +376,7 @@ local TUNE_TIPS = {
 	meander = "How much the rivers wind. 0 % gives almost straight rivers that follow the valley's gentle curve, easy to run a railway beside; raise it for wide, looping bends.",
 	valley = "How wide the flat valley floors along the rivers are. Wider valleys give more flat land beside the rivers for towns, stations and railways; at 0 % the valleys are narrow with steep sides.",
 	passHeight = "How high the passes cross the range. Higher passes mean a longer climb at the same grade, so railways need more length (loops, longer ramps) to cross. 0 % gives the low passes of earlier versions. Mountain Range with Passes and Alpine.",
-	passValleys = "How the pass routes run. At 100 % each pass climbs two natural valleys from both sides to a saddle in the crest, winding where the valleys wind. 0 % gives the straight cut through the range of earlier versions. Mountain Range with Passes only.",
+	passValleys = "How the passes run. At 100 % each pass is a real col in the crest with a natural valley climbing to it from each side, winding and forking as valleys do; nothing is graded for you, so railways and roads need bridges, tunnels and loops to get across. 0 % gives the graded straight cut of earlier versions. Mountain Range with Passes only.",
 }
 -- The Terrain box's tooltip per climate (core/climate.lua profile key; a climate it does not know gets Temperate's, as
 -- profile() does). The map types and their heights are Temperate's in every climate (revision 4), but each climate paints
