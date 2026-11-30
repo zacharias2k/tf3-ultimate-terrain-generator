@@ -38,6 +38,8 @@ local hydrology = require(P .. "hydrology.lua")
 local rivers = require(P .. "rivers.lua")
 local landform = require(P .. "landform.lua")
 local detail = require(P .. "detail.lua")
+local geology = require(P .. "geology.lua")
+local rockerosion = require(P .. "rockerosion.lua")
 local report = require(P .. "report.lua")
 
 local M = {}
@@ -77,6 +79,11 @@ M.TUNE = {
 	{ key = "passHeight", max = 2, group = "Passes", needs = "passes" }, -- how high the pass cols lie (0 = as before)
 	{ key = "passValleys", max = 1, group = "Passes", needs = "passNotch" }, -- routes climb two valleys to a col instead of a cut (passes.trace; 0 = cut)
 	{ key = "passCount", max = 2.5, count = 2, group = "Passes", needs = "passes" }, -- number of passes: 2 x this (1 .. 5; the Studio shows the count)
+	{ key = "geology", max = 2, group = "Rock and erosion", needs = "geology" }, -- rock hardness: bands along the range, inclusions (geology.lua)
+	{ key = "rockSteps", max = 2, group = "Rock and erosion", needs = "geology" }, -- rock walls where hard rock lies above softer rock (detail.lua)
+	{ key = "strata", max = 2, group = "Rock and erosion", needs = "geology" }, -- rock beds: hard beds stand as walls, soft beds weather back (detail.lua)
+	{ key = "talus", max = 2, group = "Rock and erosion", needs = "geology" }, -- scree cones below the rock walls (detail.talus)
+	{ key = "rockErosion", max = 2, group = "Rock and erosion", needs = "geology" }, -- water and rockfall on steep rock (rockerosion.lua)
 	{ key = "coast", max = 2, group = "Water and coast" },      -- coast roughness (shapes.COAST_RAG)
 	{ key = "rivers", max = 2, group = "Water and coast" },     -- number of rivers (divides the drained area a river needs)
 	{ key = "lakes", max = 3, group = "Water and coast" },      -- number of lakes (landform.LAKES_PER_WATER)
@@ -141,6 +148,13 @@ function M.run(settings, map, hooks)
 
 	ctx.note("Raising the mountains")
 	local shape = shapes.build(s.mapType, g, s.seed, ctx, s.tune, s.side, s.sea)
+	-- rock hardness (geology.lua) only on map types that opt in (preset.geology: Mountain Range with Passes, the type
+	-- it was tuned on; other types got puddles from the steeper hard rock)
+	if s.tune.geology > 0 and shape.preset.geology then
+		ctx.note("Folding the rock layers")
+		shape.K, shape.phi = geology.build(shape, g, s.seed, ctx)
+		shape.geo = s.tune.geology
+	end
 	stage("shape")
 
 	ctx.note("Finding where the water flows")
@@ -166,7 +180,13 @@ function M.run(settings, map, hooks)
 	stage("landform")
 
 	ctx.note("Adding surface detail and gullies")
-	local H = detail.upsample(lf.h, g, Wf, Hf, lf.kind, s, shape.preset, s.seed, ctx, lf.rough)
+	local H, walls = detail.upsample(lf.h, g, Wf, Hf, lf.kind, s, shape.preset, s.seed, ctx, lf.rough, lf.steps, lf.K, nil, lf.strata, lf.strataSl, shape.phi)
+	if lf.strata then
+		ctx.note("Weathering the rock")
+		rockerosion.run(H, Wf, Hf, lf.strata, shape.K, g, s, s.seed, ctx)
+	end
+	ctx.note("Piling up the scree")
+	detail.talus(H, Wf, Hf, walls, s.tune.talus, ctx)
 	stage("detail")
 	ctx.note("Cutting the river beds")
 	detail.carve(H, Wf, Hf, paths, ctx)
@@ -188,7 +208,7 @@ function M.run(settings, map, hooks)
 		heights = H, w = Wf, h = Hf, report = rep, paths = paths, lakes = lf.lakes, corridors = lf.corridors,
 		strait = shape.strait, lanes = shape.lanes, -- (Sea Strait only: its axis and the carved lane; tools measure them)
 		timings = timings, settings = s,
-		coarse = { g = g, h = lf.h, kind = lf.kind, A = A, B = shape.B, U = shape.U, water = water,
+		coarse = { g = g, h = lf.h, kind = lf.kind, A = A, B = shape.B, U = shape.U, K = shape.K, water = water,
 			orientation = shape.orientation },
 	}
 end
