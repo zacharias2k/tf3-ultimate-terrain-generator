@@ -350,11 +350,11 @@ local TUNE_LABELS = {
 	height = "Overall height", hills = "Hill country", hillHeight = "Hill height", detail = "Surface detail",
 	coast = "Coast roughness", rivers = "Rivers", lakes = "Lakes", meander = "River bends", valley = "Valley width",
 	gullies = "Erosion",
+	rockErosion = "Rock erosion",
 	geology = "Rock layers",
 	rockSteps = "Rock walls",
 	strata = "Rock beds",
 	talus = "Scree",
-	rockErosion = "Rock erosion",
 }
 -- What each slider does on the map, in plain words for players new to terrain generation (owner 2026-10-13, REVIEW B2:
 -- "'Hill Country' and 'Hill Height' need at least a tooltip explaining what they do"). Each text follows the core's
@@ -378,11 +378,11 @@ local TUNE_TIPS = {
 	lakes = "How many lakes form along the rivers (up to 300 %). Lakes need natural hollows, so above 100 % a map may have no room for more; the Report then says so. 0 % gives no lakes apart from small oxbow lakes beside river bends.",
 	meander = "How much the rivers wind. 0 % gives almost straight rivers that follow the valley's gentle curve, easy to run a railway beside; raise it for wide, looping bends.",
 	valley = "How wide the flat valley floors along the rivers are. Wider valleys give more flat land beside the rivers for towns, stations and railways; at 0 % the valleys are narrow with steep sides.",
+	rockErosion = "Water and rockfall wearing the steep rock: gathering water cuts a few couloirs that branch upwards, leaving ribs and pillars between them. Needs Rock layers. 0 % keeps the rock as shaped; raise it for deeper, more numerous couloirs. Adds generation time. Prototype.",
 	geology = "Hard and soft rock in bands along the mountains. Hard rock stands as steep ribs, peaks and massifs; soft rock is worn down into wide, gentle valleys; the passes cross weaker rock. 0 % gives uniform rock (the map as before); raise it for a stronger contrast between ridges and valleys. Prototype.",
 	rockSteps = "Steep rock walls where a hard rock layer lies above softer rock on a mountainside, tens of metres high, running along the layer and breaking off; gullies cut through them. Needs Rock layers above 0 %. 0 % gives no walls; raise it for more and higher walls. Pass floors stay free. Prototype.",
 	strata = "Layers of rock on the steep slopes: hard beds stand as low walls and ledges, soft beds between them weather back, so the mountainsides show bands like real sedimentary rock. 0 % gives the walls alone. Mountain Range with Passes only.",
 	talus = "Slopes of fallen rock piled up at the foot of the rock walls, at the steep angle loose stones settle at. They soften the bottom of the walls into aprons. Needs Rock walls. 0 % gives bare walls down to the ground; raise it for scree reaching higher up the walls. Prototype.",
-	rockErosion = "Water and rockfall wearing the steep rock: gathering water cuts a few couloirs that branch upwards, leaving ribs and pillars between them. Needs Rock layers. 0 % keeps the rock as shaped; raise it for deeper, more numerous couloirs. Adds generation time. Prototype.",
 }
 -- The Terrain box's tooltip per climate (core/climate.lua profile key; a climate it does not know gets Temperate's, as
 -- profile() does). The map types and their heights are Temperate's in every climate (revision 4), but each climate paints
