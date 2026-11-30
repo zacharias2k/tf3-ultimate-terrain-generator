@@ -47,6 +47,7 @@ local noise = require "ultimate_terrain_generator::/scripts/ultimate_terrain_gen
 local grid = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/grid.lua"
 
 local M = {}
+M.COL_WIDTH = 350 -- metres: Pass valleys, half-width of the notch at the col
 M.COL_LEN = 3000 -- metres: Pass valleys, how far the notch reaches down from the col on each side
 
 local exp, abs, sin, pi, floor, max, min = math.exp, math.abs, math.sin, math.pi, math.floor, math.max, math.min
@@ -213,7 +214,11 @@ M.TYPES.mountain_passes = {
 		local notch = 0
 		local pv = s.passValleys or 0
 		for idx, at in ipairs(s.passes) do
-			local e = exp(-((X - at(Y)) / (s.passWidth * cw)) ^ 2)
+			-- (Pass valleys: the col notch is a saddle of fixed size, not a share of the map width: 5 % of a 24 km map
+			-- gave a 2 km wide smooth ramp up to the col)
+			local wdt = s.passWidth * cw
+			if pv > 0 then wdt = wdt + (min(wdt, M.COL_WIDTH) - wdt) * pv end
+			local e = exp(-((X - at(Y)) / wdt) ^ 2)
 			-- Pass valleys: the notch only at the col (a saddle in the crest); the valleys below it come from the drainage
 			if pv > 0 then e = e * ((1 - pv) + pv * exp(-((Y - s.cols[idx].Y) / M.COL_LEN) ^ 2)) end
 			notch = max(notch, e)
