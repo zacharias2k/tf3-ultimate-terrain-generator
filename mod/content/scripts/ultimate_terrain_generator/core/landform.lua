@@ -1090,6 +1090,8 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 	-- rock steps strength per node (nil without geology or with tune.rockSteps 0)
 	local steps = K and geo * (tune.rockSteps or 1) > 0 and {} or nil
 	local stepAmp = steps and geo * (tune.rockSteps or 1)
+	local strata = steps and {}
+	local strataSl = steps and {} -- the coarse slope there (detail.lua sizes the walls by it)
 	-- roughness for detail.lua: hill country, steep ground (valley sides, mountains), never on pass floors
 	for j = 0, h - 1 do
 		if ctx then ctx.tick() end
@@ -1114,8 +1116,15 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 					if calm then st = st * calm[k] end
 					if ice then st = st * (1 - 0.5 * ice[k]) end
 					steps[k] = st
+					-- strata (detail.lua): rock layers show on steep ground, whichever way the hardness runs
+					local sa = stepAmp * smoothstep(0.1, 0.3, sl)
+					if calm then sa = sa * calm[k] end
+					if ice then sa = sa * (1 - 0.5 * ice[k]) end
+					strata[k] = sa
+					strataSl[k] = sl
 				end
 			else
+				if strata then strata[k] = 0; strataSl[k] = 0 end
 				rough[k] = 0
 				if steps then steps[k] = 0 end
 			end
@@ -1124,11 +1133,15 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 	-- walls fade out along their run instead of ending where the mask's coarse cell ends (straight cut-offs)
 	if steps then
 		grid.blur(steps, w, h, 2, function(k) return kind[k] ~= 0 end, ctx)
-		grid.blur(steps, w, h, 2, function(k) return kind[k] ~= 0 end, ctx)		-- pass floors and their calm band stay free (the blur spread walls onto a pass: 6.5 % instead of 4.5 %)
+		grid.blur(steps, w, h, 2, function(k) return kind[k] ~= 0 end, ctx)
+		-- pass floors and their calm band stay free (the blur spread walls onto a pass: 6.5 % instead of 4.5 %)
 		if calm then for k = 1, n do steps[k] = steps[k] * calm[k] end end
+		grid.blur(strata, w, h, 1, function(k) return kind[k] ~= 0 end, ctx)
+		grid.blur(strataSl, w, h, 1, function(k) return kind[k] ~= 0 end, ctx)
+		if calm then for k = 1, n do strata[k] = strata[k] * calm[k] end end
 	end
 	return { h = H, kind = kind, lakes = lakes, corridors = corridors, rough = rough, sLimit = sLimit, reliefScale = s, ice = ice,
-		steps = steps, K = K,
+		steps = steps, K = K, strata = strata, strataSl = strataSl,
 		lakesWanted = want }
 end
 

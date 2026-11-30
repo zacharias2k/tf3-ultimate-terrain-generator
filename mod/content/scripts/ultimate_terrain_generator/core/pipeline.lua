@@ -158,7 +158,7 @@ function M.run(settings, map, hooks)
 	for _, p in ipairs(rivers.oxbows(paths, lf.h, lf.kind, g, s)) do paths[#paths + 1] = p end
 	stage("landform")
 
-	local H, walls = detail.upsample(lf.h, g, Wf, Hf, lf.kind, s, shape.preset, s.seed, ctx, lf.rough, lf.steps, lf.K)
+	local H, walls = detail.upsample(lf.h, g, Wf, Hf, lf.kind, s, shape.preset, s.seed, ctx, lf.rough, lf.steps, lf.K, nil, lf.strata, lf.strataSl)
 	detail.talus(H, Wf, Hf, walls, s.tune.talus, ctx)
 	stage("detail")
 	detail.carve(H, Wf, Hf, paths, ctx)

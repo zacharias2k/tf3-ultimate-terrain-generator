@@ -44,6 +44,7 @@ return cap
 
 VARIANT = r"""
 return function(cap, code, win, reload)
+    local unpack = table.unpack or unpack
     local P = "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/"
     if reload then
         package.loaded = package.loaded or {}
@@ -70,7 +71,11 @@ return function(cap, code, win, reload)
             { __index = _G })))
         f()
     end
-    local H, walls = detail.upsample(a[1], a[2], a[3], a[4], a[5], s, a[7], a[8], nil, a[10], a[11], a[12], win)
+    -- all of the run's arguments, with the variant's settings, no frame budget and the window
+    local args = {}
+    for k = 1, math.max(a.n or 0, 14) do args[k] = a[k] end
+    args[6], args[9], args[13] = s, nil, win
+    local H, walls = detail.upsample(unpack(args, 1, math.max(a.n or 0, 14)))
     detail.talus(H, a[3], a[4], walls, (s.tune and s.tune.talus) or 1, nil)
     -- window as a flat list, row by row (south first)
     local out, n = {}, 0
