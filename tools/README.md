@@ -9,9 +9,9 @@ Setup (once):
 
 Run:
 
-    python tools/utg_run.py tools/cases/alpine_ref.json
-    python tools/utg_run.py tools/cases/alpine_ref.json --size 8000 --name quick
-    python tools/utg_run.py tools/cases/alpine_ref.json --set tune.gullies=0 --name no_gullies
+    python tools/utg_run.py tools/cases/passes_ref.json
+    python tools/utg_run.py tools/cases/passes_ref.json --size 8000 --name quick
+    python tools/utg_run.py tools/cases/passes_ref.json --set tune.gullies=0 --name no_gullies
 
 Output in `tools/out/` (ignored by git):
 
@@ -24,4 +24,4 @@ Case files: `sizeX`, `sizeY` (metres) and `settings` as `pipeline.run` takes the
 (see the header of `core/pipeline.lua`): mapType, relief 1-5, water 1-3, ships 0-2, side 0-5, seed, tune.
 Slider values are multipliers: 100 % in the Studio = 1.0 here.
 
-Timing (cloud VM, 1 core): 24 km Alpine map about 45 s, 6 km about 8 s.
+Timing (cloud VM, 1 core): 24 km map about 45 s, 6 km about 8 s.

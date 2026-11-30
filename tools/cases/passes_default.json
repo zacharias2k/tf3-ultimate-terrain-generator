@@ -1,0 +1,12 @@
+{
+  "_comment": "Comparison case game vs offline: Mountain Range with Passes, sea west, Studio defaults otherwise (Terrain Hilly, Water Normal, Ship rivers map type default, all sliders 100 %), seed 11zc9z0a0z. sizeX/sizeY: from the '[UTG] Generate ... map X x Y m' line in stdout.txt.",
+  "sizeX": 24000,
+  "sizeY": 24000,
+  "settings": {
+    "mapType": "mountain_passes",
+    "relief": 3,
+    "water": 2,
+    "side": 4,
+    "seed": "11zc9z0a0z"
+  }
+}

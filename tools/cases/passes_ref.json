@@ -1,9 +1,9 @@
 {
-  "_comment": "Reference map (Markus, 2026-11-30): Alpine, 24 km, sea on the west side, sliders as in the Studio screenshot. relief/water/ships are assumed (Mountainous, Wet, map type default) - check against the Settings tab.",
+  "_comment": "Reference map (Markus, 2026-11-30): Mountain Range with Passes, 24 km, sea west, sliders as in the Studio screenshot. relief/water/ships assumed (Mountainous, Wet, map type default).",
   "sizeX": 24000,
   "sizeY": 24000,
   "settings": {
-    "mapType": "alpine",
+    "mapType": "mountain_passes",
     "relief": 5,
     "water": 3,
     "side": 4,
