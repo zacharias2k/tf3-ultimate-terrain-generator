@@ -1134,6 +1134,7 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 				if ice then r = max(r * (1 - ice[k]), M.GLACIER_FLOOR_ROUGH * ice[k]) end
 				-- trough floors keep some surface detail (moraine, polished humps): left glassy smooth they showed the
 				-- game's tiled rock texture over large areas (owner, 2026-11-30)
+				if ice and calm then r = r * calm[k] end -- pass floors stay smooth
 				rough[k] = r
 				-- rock steps (detail.lua): hard rock on steep ground breaks into walls and ledges
 				if steps then
