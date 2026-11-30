@@ -1,0 +1,24 @@
+{
+  "_comment": "Reference map (Markus, 2026-11-30): Alpine, 24 km, sea on the west side, sliders as in the Studio screenshot. relief/water/ships are assumed (Mountainous, Wet, map type default) - check against the Settings tab.",
+  "sizeX": 24000,
+  "sizeY": 24000,
+  "settings": {
+    "mapType": "alpine",
+    "relief": 5,
+    "water": 3,
+    "side": 4,
+    "seed": "11zc9z0a0z",
+    "tune": {
+      "height": 2.0,
+      "hills": 0.8,
+      "hillHeight": 0.45,
+      "detail": 1.5,
+      "gullies": 2.0,
+      "coast": 2.0,
+      "rivers": 1.0,
+      "lakes": 1.76,
+      "meander": 1.0,
+      "valley": 2.0
+    }
+  }
+}
