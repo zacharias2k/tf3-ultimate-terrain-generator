@@ -132,16 +132,22 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 	local WK, WB, WWL = M.WALL_K, M.WALL_BACK, M.WALL_WL
 	local wcache = {}
 	local stepFrom = M.STEP_FROM
+	-- (each column is computed when a wall first reads it: most of a row has no wall, and the noise was most of the
+	-- wall time)
+	local function wallCol(r, p)
+		local it = floor((p - 1) / 2)
+		local x, y = it * 16, r.y
+		local a = 0.06 * sn(x / 260, y / 260) + 0.03 * sn(x / 90 + 5.3, y / 90 - 2.1)
+		local b = sn(x / WWL + 31.7, y / WWL - 12.2)
+		rawset(r, 2 * it + 1, a)
+		rawset(r, 2 * it + 2, b)
+		return (p % 2 == 1) and a or b
+	end
+	local wallMeta = { __index = wallCol }
 	local function wallNoise(jt) -- per 16 m row: { wobble, height noise } per 16 m column
 		local r = wcache[jt]
 		if r then return r end
-		r = {}
-		local y = jt * 16
-		for it = 0, floor((Wf - 1) / 4) + 2 do
-			local x = it * 16
-			r[2 * it + 1] = 0.06 * sn(x / 260, y / 260) + 0.03 * sn(x / 90 + 5.3, y / 90 - 2.1)
-			r[2 * it + 2] = sn(x / WWL + 31.7, y / WWL - 12.2)
-		end
+		r = setmetatable({ y = jt * 16 }, wallMeta)
 		wcache[jt] = r
 		wcache[jt - 3] = nil
 		return r
@@ -355,7 +361,7 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 					local it, fx = floor(i / 4), (i % 4) / 4
 					local p = 2 * it + 1
 					local e = kv - WK + ((nA[p] * (1 - fx) + nA[p + 2] * fx) * (1 - fy16) + (nB[p] * (1 - fx) + nB[p + 2] * fx) * fy16)
-					if e >= -0.1 and e <= WB then
+					if e > -M.WALL_EDGE and e <= WB then -- (below -WALL_EDGE the wall adds nothing)
 						local q = (e + M.WALL_EDGE) / (2 * M.WALL_EDGE)
 						q = q < 0 and 0 or (q > 1 and 1 or q)
 						local hn = (nA[p + 1] * (1 - fx) + nA[p + 3] * fx) * (1 - fy16) + (nB[p + 1] * (1 - fx) + nB[p + 3] * fx) * fy16
