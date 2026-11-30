@@ -72,6 +72,7 @@ M.TUNE = {
 	{ key = "gullies", max = 2 },    -- erosion: spurs and gullies down the slopes (gullies.K1, K2)
 	{ key = "geology", max = 2 },    -- rock hardness: bands and inclusions (geology.lua; PROTOTYPE M3a)
 	{ key = "foreland", max = 3 },   -- foreland ramp towards the range (landform 2c, preset.foreland)
+	{ key = "glacier", max = 2 },    -- ice-age glaciers: troughs, cirques, ridges (landform 3d, preset.glacier)
 	{ key = "coast", max = 2 },      -- coast roughness (shapes.COAST_RAG)
 	{ key = "rivers", max = 2 },     -- number of rivers (divides the drained area a river needs)
 	{ key = "lakes", max = 3 },      -- number of lakes (landform.LAKES_PER_WATER)
