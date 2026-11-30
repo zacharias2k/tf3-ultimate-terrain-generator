@@ -969,7 +969,7 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 	--     lowers low ground beside a pass axis more than the axis (Mountain Range seed 3: 4.5 / 5.0 / 6.5 % on the
 	--     3.25 / 4 / 5 % passes); every pass at every step since 2026-10-13 (owner, run 9, REVIEW B9: Mountain Range at
 	--     Gentle and Mountainous ran 5-8 % over target on average, single passes up to a third).
-	local passRaise = M.PASS_RAISE * (tune.passHeight or 1)
+	local passRaise = (tune.passHeight or 1) -- (passes.lua: 0 = graded railway floor as r4, 1 = natural pass)
 	local passSide = 1 + M.PASS_SIDE * (tune.passHeight or 1)
 	local corridors = passes.build(H, g, shape.corridors, relief, M.BEACH, M.PASS_FLOOR * 0.5, passRaise, settings.seed)
 	local calm -- pass-floor factor per node (0 on the floor, 1 away from it), only where passes exist
@@ -1011,8 +1011,10 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 					H[k] = t
 					if c >= 0.3 then lowered[k] = true end
 				elseif passRaise > 0 and beyond < M.PASS_CALM then
-					-- a raised floor (Pass height) is filled up, blending into the ground over the calm band
-					H[k] = H[k] + (t - H[k]) * (1 - calm[k])
+					-- a raised floor (Pass height) is filled up to the floor height only, blending into the ground over the
+					-- calm band (filling up to the side profile t left a berm beside the cut: terraces along the pass)
+					local tf = M.BEACH + rise(ps.raw[sId])
+					if tf > H[k] then H[k] = H[k] + (tf - H[k]) * (1 - calm[k]) end
 				end
 			end
 		end

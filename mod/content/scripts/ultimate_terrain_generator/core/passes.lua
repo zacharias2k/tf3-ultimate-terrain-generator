@@ -28,8 +28,10 @@ M.TARGET = { 0.025, 0.0325, 0.04, 0.05, 0.06 } -- target grade per Relief (Gentl
 -- The floor is graded with a margin: on the final 4 m map the floor has about +-0.5 m of roughness
 -- (interpolation, streams crossing it), which measured 15-20 % steeper over 100 m (seeds 1-4, every Relief).
 M.MARGIN = 0.85
-M.VARY = 0.8 -- Pass height: grade varies along the pass by up to +-80 % (0.4 .. 1.6 x the target)
-M.VARY_WL = 900 -- metres
+M.MAX_GRADE = 0.20 -- Pass height at 100 %: steepest grade the floor is allowed (natural passes)
+M.VARY = 0.9 -- Pass height: grade along the pass from 0.3 x the target up to (0.3 + VARY) x, capped at STEEP_MAX
+M.STEEP_MAX = 0.20 -- steepest grade of a pass road (owner 2026-11-30: natural passes, up to 20 %)
+M.VARY_WL = 700 -- metres
 M.HOLD = 5 -- metres above the water: the raised floor (Pass height) comes down to ground this low
 
 -- Axis (x, y in local metres) resampled every `step` metres, with terrain heights h and the graded floor z <= h.
@@ -73,12 +75,16 @@ function M.profile(H, g, axis, G, step, low, window, raise, seedV)
 	-- climb is longer, at the same grade. landform.lua fills the floor up where it lies above the ground.
 	if raise and raise > 0 then
 		-- a real pass road is not one even ramp: flat stretches, steeper steps, and a steep last climb to the col.
-		-- The raised floor's grade varies along the axis (VARY over ~VARY_WL, between 0.4 and 1.6 x G).
+		-- The raised floor's grade varies along the axis over ~VARY_WL.
 		local Gv, sAcc = {}, 0
 		local vn = noise.perlin(noise.derive(seedV or 1, "passgrade" .. floor(x[1])))
 		for q = 1, n do
 			sAcc = sAcc + ds[q]
-			Gv[q] = G * max(0.4, min(1.6, 1 + M.VARY * vn(sAcc / M.VARY_WL, 0.37)))
+			-- (from a third of the target up to STEEP_MAX: long gentle stretches and short steep steps; squared noise so
+			-- steep steps are rarer than gentle stretches)
+			local v = 0.5 + 0.5 * vn(sAcc / M.VARY_WL, 0.37)
+			v = max(0, min(1, v))
+			Gv[q] = min(M.STEEP_MAX, G * (0.3 + M.VARY * v * v))
 		end
 		-- held points: both feet and every point where the axis meets water (a river or lake it crosses: the floor
 		-- must come down to it at the grade, or the river carved later cuts a trench through the raised floor)
@@ -107,8 +113,13 @@ function M.build(H, g, corridors, relief, low, window, raise, seedV)
 	local out = {}
 	for _, axis in ipairs(corridors or {}) do
 		if #axis.x > 1 then
-			local p = M.profile(H, g, axis, M.TARGET[relief] * M.MARGIN, max(8, g.cell * 0.5), low, window, raise, seedV)
-			p.target = M.TARGET[relief]
+			-- Pass height (raise > 0): a natural pass, not an engineered ramp: the floor follows the ground (the saddle
+			-- between two valleys, rough and uneven) and is only kept below MAX_GRADE (20 % at 100 %), instead of being
+			-- graded to the railway target. The cols lie where the (narrower, shallower) notch leaves them.
+			local G = M.TARGET[relief]
+			if raise and raise > 0 then G = G + (M.MAX_GRADE - G) * min(1, raise) end
+			local p = M.profile(H, g, axis, G * M.MARGIN, max(8, g.cell * 0.5), low, window, nil, seedV)
+			p.target = G
 			out[#out + 1] = p
 		end
 	end
