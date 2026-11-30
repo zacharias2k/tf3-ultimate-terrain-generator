@@ -83,7 +83,7 @@ M.LAKES_PER_WATER = { 1, 3, 5 } -- Dry, Normal, Wet (times the map type's factor
 -- Island Chain's 99th-percentile height steps evenly (0.075 / 0.1 / 0.14 left it at 0.20 / 0.42 / 0.71 of the way)
 M.LAND_SLOPE = { 0.05, 0.088, 0.125, 0.16, 0.18 }
 M.FORELAND_TOP = 0.6 -- foreland ramp (preset.foreland): the range starts where the smoothed uplift reaches this share
-M.GLACIER_ELA = 0.2    -- ice-age snow line: share of the land's height span (3d)
+M.GLACIER_ELA = 0.85    -- ice-age snow line: height percentile of the land (3d)
 M.GLACIER_MELT = 5    -- melting below the snow line: cells of area lost per node at sea level (tongue length)
 M.GLACIER_FLOOR = 380  -- metres: trough floor half-width for 1 km^2 of net accumulation area (times sqrt)
 M.GLACIER_MAX = 900    -- metres: widest floor half-width
@@ -465,7 +465,9 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 		for k = 1, n do
 			if not sea[k] and not water[k] then hmin, hmax = min(hmin, H[k]), max(hmax, H[k]) end
 		end
-		local ela = hmin + M.GLACIER_ELA * (hmax - hmin)
+		-- the snow line as a height percentile of the land (not a share of the span: a raised foreland would pull it down
+		-- and fill the foreland valleys with ice)
+		local ela = grid.percentile(H, w, h, M.GLACIER_ELA, function(k) return not sea[k] and not water[k] end)
 		local range = max(hmax - ela, 1)
 		local Q, area = {}, cell * cell
 		for k = 1, n do Q[k] = 0 end
