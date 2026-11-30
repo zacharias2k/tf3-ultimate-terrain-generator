@@ -1,4 +1,6 @@
 function data()
+-- MATERIAL PROBE (branch material-probe, 2026-11-30): "utg probe" nodes (orange). 1) the mountains layer also on
+-- steep ground (31-42 degrees), 2) biome 4 on flat ground above 100 m. Edited by hand, not by the build tool.
 return {
 	comments = {
 		{
@@ -3915,7 +3917,7 @@ return {
 			inputs = {
 				output = {
 					key = "out",
-					nodeName = "utg biome index",
+					nodeName = "utg probe biome index",
 				},
 			},
 			layerType = "output_biomes",
@@ -3947,7 +3949,7 @@ return {
 			inputs = {
 				output = {
 					key = "out",
-					nodeName = "utg mountains",
+					nodeName = "utg probe mountains",
 				},
 			},
 			layerType = "output_biomes",
@@ -4139,6 +4141,169 @@ return {
 				y = 0,
 			},
 			position = { -0.518075, -0.187625, },
+		},
+		{
+			color = { 0.9, 0.3, 0.1, 0.9, },
+			inputs = {
+				in1 = {
+					key = "out",
+					nodeName = "gradient_map0",
+				},
+			},
+			layerType = "map_clamp_map",
+			name = "utg probe steep",
+			params = {
+				clamp = true,
+				from_x = 0.36,
+				from_y = 0.81,
+				to_x = 0,
+				to_y = 1,
+			},
+			position = { -0.47, -0.23, },
+		},
+		{
+			color = { 0.9, 0.3, 0.1, 0.9, },
+			inputs = {
+				in1 = {
+					key = "out",
+					nodeName = "utg mountains",
+				},
+				in2 = {
+					key = "out",
+					nodeName = "utg probe steep",
+				},
+			},
+			layerType = "add_map",
+			name = "utg probe mountains sum",
+			params = { },
+			position = { -0.46, -0.23, },
+		},
+		{
+			color = { 0.9, 0.3, 0.1, 0.9, },
+			inputs = {
+				in1 = {
+					key = "out",
+					nodeName = "utg probe mountains sum",
+				},
+			},
+			layerType = "map_clamp_map",
+			name = "utg probe mountains",
+			params = {
+				clamp = true,
+				from_x = 0,
+				from_y = 1,
+				to_x = 0,
+				to_y = 1,
+			},
+			position = { -0.45, -0.23, },
+		},
+		{
+			color = { 0.9, 0.3, 0.1, 0.9, },
+			inputs = {
+				in1 = {
+					key = "out",
+					nodeName = "gradient_map0",
+				},
+			},
+			layerType = "map_clamp_map",
+			name = "utg probe flat",
+			params = {
+				clamp = true,
+				from_x = 0.0025,
+				from_y = 0.004,
+				to_x = 1,
+				to_y = 0,
+			},
+			position = { -0.47, -0.24, },
+		},
+		{
+			color = { 0.9, 0.3, 0.1, 0.9, },
+			inputs = {
+				in1 = {
+					key = "out",
+					nodeName = "utg height",
+				},
+			},
+			layerType = "map_clamp_map",
+			name = "utg probe high",
+			params = {
+				clamp = true,
+				from_x = 100,
+				from_y = 101,
+				to_x = 0,
+				to_y = 1,
+			},
+			position = { -0.47, -0.245, },
+		},
+		{
+			color = { 0.9, 0.3, 0.1, 0.9, },
+			inputs = {
+				in1 = {
+					key = "out",
+					nodeName = "utg probe flat",
+				},
+				in2 = {
+					key = "out",
+					nodeName = "utg probe high",
+				},
+			},
+			layerType = "mul_map",
+			name = "utg probe flat high",
+			params = { },
+			position = { -0.46, -0.24, },
+		},
+		{
+			color = { 0.9, 0.3, 0.1, 0.9, },
+			inputs = {
+				in1 = {
+					key = "out",
+					nodeName = "utg biome index",
+				},
+			},
+			layerType = "map_clamp_map",
+			name = "utg probe biome gap",
+			params = {
+				clamp = false,
+				from_x = 0,
+				from_y = 4,
+				to_x = 4,
+				to_y = 0,
+			},
+			position = { -0.46, -0.245, },
+		},
+		{
+			color = { 0.9, 0.3, 0.1, 0.9, },
+			inputs = {
+				in1 = {
+					key = "out",
+					nodeName = "utg probe biome gap",
+				},
+				in2 = {
+					key = "out",
+					nodeName = "utg probe flat high",
+				},
+			},
+			layerType = "mul_map",
+			name = "utg probe biome add",
+			params = { },
+			position = { -0.45, -0.24, },
+		},
+		{
+			color = { 0.9, 0.3, 0.1, 0.9, },
+			inputs = {
+				in1 = {
+					key = "out",
+					nodeName = "utg biome index",
+				},
+				in2 = {
+					key = "out",
+					nodeName = "utg probe biome add",
+				},
+			},
+			layerType = "add_map",
+			name = "utg probe biome index",
+			params = { },
+			position = { -0.44, -0.24, },
 		},
 	},
 	previewSeed = "yQKiK",
@@ -4762,6 +4927,37 @@ return {
 		},
 		["utg open water core"] = {
 			in1 = { },
+		},
+		["utg probe steep"] = {
+			in1 = { },
+		},
+		["utg probe mountains sum"] = {
+			in1 = { },
+			in2 = { },
+		},
+		["utg probe mountains"] = {
+			in1 = { },
+		},
+		["utg probe flat"] = {
+			in1 = { },
+		},
+		["utg probe high"] = {
+			in1 = { },
+		},
+		["utg probe flat high"] = {
+			in1 = { },
+			in2 = { },
+		},
+		["utg probe biome gap"] = {
+			in1 = { },
+		},
+		["utg probe biome add"] = {
+			in1 = { },
+			in2 = { },
+		},
+		["utg probe biome index"] = {
+			in1 = { },
+			in2 = { },
 		},
 		["utg river"] = {
 			in1 = { },
