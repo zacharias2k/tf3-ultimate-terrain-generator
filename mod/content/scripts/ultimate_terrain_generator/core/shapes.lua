@@ -204,7 +204,7 @@ M.TYPES.mountain_passes = {
 		local belt = 1 - smoothstep(0.0, 0.22, db)
 		local notch = 0
 		for _, at in ipairs(s.passes) do
-			notch = max(notch, exp(-((X - at(Y)) / (0.05 * cw)) ^ 2))
+			notch = max(notch, exp(-((X - at(Y)) / (s.passWidth * cw)) ^ 2))
 		end
 		local n = noise.fbm(s.n, X / 2200, Y / 2200, 5, 0.5)
 		-- both sides fall away from the range: south to the sea, north to the north edge
@@ -1966,6 +1966,7 @@ function M.build(typeName, g, seed, ctx, tune, side, sea)
 	local s = T.setup(cw, ch, r, seed, ragScale, variant, cell)
 	local ph = (tune and tune.passHeight) or 1
 	s.passNotch, s.passNotchB = 0.6 * max(0, 1 - 0.5 * ph), 0.7 * max(0.2, 1 - 0.35 * ph)
+	s.passWidth = 0.05 * (1 - 0.25 * min(2, ph)) -- a narrower notch: a pass, not a broad valley
 	s.noSea = noSea
 	s.ragScale = ragScale
 	-- edges where every node is an outlet: the sea's edge on a map without sea (rivers leave the map anywhere along
