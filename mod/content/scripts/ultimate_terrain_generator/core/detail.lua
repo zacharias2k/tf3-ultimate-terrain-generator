@@ -142,6 +142,22 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 	-- walls. (Remapping the height into steps drew bands along the contour lines, 2026-11-30.)
 	local tmpK = K and steps and rows(K)
 	local tmpS = steps and rows(steps)
+	-- coarse cells whose cubic stencil reads any wall strength (others skip the wall work per 4 m node)
+	local stepCell = {}
+	if steps then
+		for jc = 0, hcN - 1 do
+			for ic = 0, wc - 1 do
+				local any = false
+				for jj = max(0, jc - 1), min(hcN - 1, jc + 2) do
+					for ii = max(0, ic - 1), min(wc - 1, ic + 2) do
+						if steps[jj * wc + ii + 1] > 0.01 then any = true break end
+					end
+					if any then break end
+				end
+				stepCell[jc * wc + ic + 1] = any
+			end
+		end
+	end
 	local stepRow = {}
 	if steps then
 		for jc = 0, hcN - 1 do
@@ -157,14 +173,21 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 	end
 	local sn = steps and noise.perlin(noise.derive(seed, "rocksteps"))
 	local WK, WB, WWL = M.WALL_K, M.WALL_BACK, M.WALL_WL
-	local function wall(kv, x, y)
-		local e = kv - WK + 0.06 * sn(x / 260, y / 260) + 0.03 * sn(x / 90 + 5.3, y / 90 - 2.1)
-		if e < -0.1 or e > WB then return 0 end
-		local q = (e + M.WALL_EDGE) / (2 * M.WALL_EDGE) -- the wall: hardness WALL_K +- WALL_EDGE
-		q = q < 0 and 0 or (q > 1 and 1 or q)
-		local back = e > 0 and 1 - (e / WB) ^ 2 or 1
-		local hgt = M.WALL_H * (0.55 + 0.45 * sn(x / WWL + 31.7, y / WWL - 12.2))
-		return hgt * q * q * (3 - 2 * q) * back
+	local wcache = {}
+	local stepFrom = M.STEP_FROM
+	local function wallNoise(jt) -- per 16 m row: { wobble, height noise } per 16 m column
+		local r = wcache[jt]
+		if r then return r end
+		r = {}
+		local y = jt * 16
+		for it = 0, floor((Wf - 1) / 4) + 2 do
+			local x = it * 16
+			r[2 * it + 1] = 0.06 * sn(x / 260, y / 260) + 0.03 * sn(x / 90 + 5.3, y / 90 - 2.1)
+			r[2 * it + 2] = sn(x / WWL + 31.7, y / WWL - 12.2)
+		end
+		wcache[jt] = r
+		wcache[jt - 3] = nil
+		return r
 	end
 	-- coarse rows whose cubic reads any roughness; rows of plain, floodplain or sea get no detail and are skipped
 	local roughRow = {}
@@ -253,13 +276,31 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 			end
 		end
 		local useS = tmpS and tmpK and stepRow[jc]
+		local jcw = jc * wc + 1
+		-- the wall's noise (wobble, height) on a 16 m grid, two rows kept and read bilinearly: the noise per 4 m node cost
+		-- most of the wall time
+		local nA, nB, fy16
+		if useS then
+			local jt = floor(j / 4)
+			nA, nB, fy16 = wallNoise(jt), wallNoise(jt + 1), (j % 4) / 4
+		end
 		for i = 0, Wf - 1 do
 			local v = w0 * tmp[r0 + i] + w1 * tmp[r1 + i] + w2 * tmp[r2 + i] + w3 * tmp[r3 + i]
-			if useS and v > M.STEP_FROM then
+			if useS and v > stepFrom and stepCell[jcw + col0[i]] then
 				local sv = w0 * tmpS[r0 + i] + w1 * tmpS[r1 + i] + w2 * tmpS[r2 + i] + w3 * tmpS[r3 + i]
 				if sv > 0.01 then
 					local kv = w0 * tmpK[r0 + i] + w1 * tmpK[r1 + i] + w2 * tmpK[r2 + i] + w3 * tmpK[r3 + i]
-					v = v + min(1, sv) * wall(kv, i * 4, j * 4)
+					-- the wall (inline: a function call per node cost seconds)
+					local it, fx = floor(i / 4), (i % 4) / 4
+					local p = 2 * it + 1
+					local e = kv - WK + ((nA[p] * (1 - fx) + nA[p + 2] * fx) * (1 - fy16) + (nB[p] * (1 - fx) + nB[p + 2] * fx) * fy16)
+					if e >= -0.1 and e <= WB then
+						local q = (e + M.WALL_EDGE) / (2 * M.WALL_EDGE)
+						q = q < 0 and 0 or (q > 1 and 1 or q)
+						local hn = (nA[p + 1] * (1 - fx) + nA[p + 3] * fx) * (1 - fy16) + (nB[p + 1] * (1 - fx) + nB[p + 3] * fx) * fy16
+						local back = e > 0 and 1 - (e / WB) * (e / WB) or 1
+						v = v + min(1, sv) * M.WALL_H * (0.55 + 0.45 * hn) * q * q * (3 - 2 * q) * back
+					end
 				end
 			end
 			if v > from then
