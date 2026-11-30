@@ -73,6 +73,7 @@ M.TUNE = {
 	{ key = "foreland", max = 3, group = "Landscape", needs = "foreland" }, -- foreland ramp towards the range (landform 2c)
 	{ key = "peaks", max = 2, group = "Landscape" }, -- sharper summits and crests (landform step 9; 0 = as before)
 	{ key = "gullies", max = 2, group = "Rock and erosion" },    -- erosion: spurs and gullies down the slopes (gullies.K1, K2)
+	{ key = "glacier", max = 2, group = "Rock and erosion", needs = "glacier" }, -- ice-age glaciers: troughs, cirques (glacier.lua)
 	{ key = "coast", max = 2, group = "Water and coast" },      -- coast roughness (shapes.COAST_RAG)
 	{ key = "rivers", max = 2, group = "Water and coast" },     -- number of rivers (divides the drained area a river needs)
 	{ key = "lakes", max = 3, group = "Water and coast" },      -- number of lakes (landform.LAKES_PER_WATER)
