@@ -93,7 +93,7 @@ M.PASS_FLOOR = 140 -- metres: flat floor of a pass corridor (room for a road and
 M.PASS_SIDE = 2    -- Pass height at 100 %: pass sides this much steeper (+1)
 M.PASS_CALM = 120  -- metres beyond the pass floor over which the fine detail returns
 M.PASS_NATURAL_FLOOR = 0.85 -- Pass valleys: the flat floor this much narrower (140 m -> ~20 m)
-M.PASS_NATURAL_DETAIL = 0.5 -- Pass valleys: share of the fine detail kept on the pass floor
+M.PASS_NATURAL_DETAIL = 0.25 -- Pass valleys: share of the fine detail kept on the pass floor (0.5 made it ~26 % steep)
 -- Hill country ("game scale", run 5): the drainage model alone gives smooth slopes kilometres long, which read as
 -- "real-life true" but empty at the game's scale. Vanilla Temperate gets its look from a patchwork of flat plains
 -- and hill country with 500 m noise in the hills (vanilla_temperate_heightmap.md 2.3-2.5). We add the same idea on
