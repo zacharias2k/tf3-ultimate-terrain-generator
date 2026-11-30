@@ -157,7 +157,7 @@ function M.run(settings, map, hooks)
 	for _, p in ipairs(rivers.oxbows(paths, lf.h, lf.kind, g, s)) do paths[#paths + 1] = p end
 	stage("landform")
 
-	local H = detail.upsample(lf.h, g, Wf, Hf, lf.kind, s, shape.preset, s.seed, ctx, lf.rough, lf.steps)
+	local H = detail.upsample(lf.h, g, Wf, Hf, lf.kind, s, shape.preset, s.seed, ctx, lf.rough, lf.steps, lf.K)
 	stage("detail")
 	detail.carve(H, Wf, Hf, paths, ctx)
 	-- Sea Strait: the shipping lane where the strait is narrow (shapes.lua out.lanes; not a river, so not in paths): ships

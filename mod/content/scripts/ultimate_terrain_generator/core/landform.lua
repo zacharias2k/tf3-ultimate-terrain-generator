@@ -1105,7 +1105,12 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 				rough[k] = r
 				-- rock steps (detail.lua): hard rock on steep ground breaks into walls and ledges
 				if steps then
-					local st = stepAmp * smoothstep(0.5, 0.85, K[k]) * smoothstep(0.12, 0.3, sl)
+					-- walls stand where hard rock lies uphill of softer rock: the hardness rises in the uphill direction
+					local kx = (K[k + (i < w - 1 and 1 or 0)] - K[k - (i > 0 and 1 or 0)]) / cell
+					local ky = (K[k + (j < h - 1 and w or 0)] - K[k - (j > 0 and w or 0)]) / cell
+					local kl = sqrt(kx * kx + ky * ky)
+					local up = (kl > 1e-6 and sl > 1e-6) and max(0, (kx * gx + ky * gy) / (kl * 2 * sl)) or 0
+					local st = stepAmp * smoothstep(0.08, 0.25, sl) * smoothstep(0.3, 0.7, up)
 					if calm then st = st * calm[k] end
 					if ice then st = st * (1 - 0.5 * ice[k]) end
 					steps[k] = st
@@ -1116,8 +1121,14 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 			end
 		end
 	end
+	-- walls fade out along their run instead of ending where the mask's coarse cell ends (straight cut-offs)
+	if steps then
+		grid.blur(steps, w, h, 2, function(k) return kind[k] ~= 0 end, ctx)
+		grid.blur(steps, w, h, 2, function(k) return kind[k] ~= 0 end, ctx)		-- pass floors and their calm band stay free (the blur spread walls onto a pass: 6.5 % instead of 4.5 %)
+		if calm then for k = 1, n do steps[k] = steps[k] * calm[k] end end
+	end
 	return { h = H, kind = kind, lakes = lakes, corridors = corridors, rough = rough, sLimit = sLimit, reliefScale = s, ice = ice,
-		steps = steps,
+		steps = steps, K = K,
 		lakesWanted = want }
 end
 
