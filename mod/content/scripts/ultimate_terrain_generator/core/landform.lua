@@ -971,7 +971,7 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 	--     Gentle and Mountainous ran 5-8 % over target on average, single passes up to a third).
 	local passRaise = M.PASS_RAISE * (tune.passHeight or 1)
 	local passSide = 1 + M.PASS_SIDE * (tune.passHeight or 1)
-	local corridors = passes.build(H, g, shape.corridors, relief, M.BEACH, M.PASS_FLOOR * 0.5, passRaise)
+	local corridors = passes.build(H, g, shape.corridors, relief, M.BEACH, M.PASS_FLOOR * 0.5, passRaise, settings.seed)
 	local calm -- pass-floor factor per node (0 on the floor, 1 away from it), only where passes exist
 	if #corridors > 0 then
 		-- seeds on the axis; each node takes the floor height of its nearest axis point (plain distance, as for the
