@@ -192,7 +192,9 @@ def main():
     del result
     lua.execute("collectgarbage()")
 
-    U = np.fromfile(raw, dtype=">u2").reshape(h, w)
+    # the core's row j = 0 is the south edge (y grows northwards); images have row 0 at the top, so flip to put
+    # north up, as the Studio preview shows it (checked against the game, 2026-11-30)
+    U = np.flipud(np.fromfile(raw, dtype=">u2").reshape(h, w))
     os.remove(raw)
     H = U.astype(np.float32) / H_SCALE - H_OFFSET
     if not args.no_height:
