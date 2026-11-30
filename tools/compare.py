@@ -2,7 +2,8 @@
 """
 compare.py - put two or more images side by side with a caption over each (e.g. before / after crops).
 
-Usage: python tools/compare.py out.png before.png:"before" after.png:"after"
+Usage: python tools/compare.py out.png first.png:"caption" second.png:"caption" ...
+  (the caption is optional; without it the file name is shown)
 """
 import sys
 
@@ -14,7 +15,10 @@ def main():
         sys.exit(__doc__)
     items = []
     for arg in sys.argv[2:]:
-        path, _, label = arg.partition(":")
+        # the caption follows the last ":", unless that ":" belongs to a Windows drive letter (D:\...)
+        path, sep, label = arg.rpartition(":")
+        if not sep or len(path) == 1 or "\\" in label or "/" in label:
+            path, label = arg, ""
         items.append((Image.open(path).convert("RGB"), label or path))
     h = max(im.height for im, _ in items)
     gap, top = 16, 28
