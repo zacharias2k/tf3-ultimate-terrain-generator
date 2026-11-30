@@ -1,5 +1,5 @@
 {
-  "_comment": "Reference map (Markus, 2026-11-30): Mountain Range with Passes, 24 km, sea west, sliders as in the Studio screenshot. relief/water/ships assumed (Mountainous, Wet, map type default).",
+  "_comment": "Example: Mountain Range with Passes, 24.6 km, sea west, Mountainous, Wet, with raised Overall height, Erosion and Valley width (a rugged alpine look).",
   "sizeX": 24576,
   "sizeY": 24576,
   "settings": {
