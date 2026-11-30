@@ -374,7 +374,7 @@ local TUNE_TIPS = {
 	rivers = "How many rivers and streams the map gets. Above 100 % smaller valleys get their own streams, so there are more rivers reaching further up into the hills; below 100 % only the larger rivers are left. The Water setting sets the starting amount.",
 	lakes = "How many lakes form along the rivers (up to 300 %). Lakes need natural hollows, so above 100 % a map may have no room for more; the Report then says so. 0 % gives no lakes apart from small oxbow lakes beside river bends.",
 	meander = "How much the rivers wind. 0 % gives almost straight rivers that follow the valley's gentle curve, easy to run a railway beside; raise it for wide, looping bends.",
-	passCount = "How many passes cross the range: 50 % one, 100 % two (as before), 150 % three, 200 % four, 250 % five. The passes are spread over the width of the map. Mountain Range with Passes only.",
+	passCount = "How many passes cross the range (1 to 5; 2 as before). The passes are spread over the width of the map. Mountain Range with Passes only.",
 	passHeight = "How high the passes cross the range. Higher passes mean a longer climb at the same grade, so railways need more length (loops, longer ramps) to cross. 0 % gives the low passes of earlier versions. Mountain Range with Passes only.",
 	valley = "How wide the flat valley floors along the rivers are. Wider valleys give more flat land beside the rivers for towns, stations and railways; at 0 % the valleys are narrow with steep sides.",
 }
@@ -1653,10 +1653,13 @@ local StudioPanel = react.RegisterRecipe("UtgStudioPanel", function(params)
 			local tip = tipText and T(tipText) or nil
 			items[#items + 1] = styled("utg-field", H, {
 				label(TUNE_LABELS[key] or key, "utg-label-wide", tip),
-				builtin.Slider{ meta = { class = "utg-slider", tooltip = tip }, min = 0, max = maxPct, step = 5, pageStep = 25,
+				-- (a count slider, e.count: whole steps, shown as the count; the value is still a multiplier)
+				builtin.Slider{ meta = { class = "utg-slider", tooltip = tip }, min = e.count and math.floor(100 / e.count) or 0,
+					max = maxPct, step = e.count and math.floor(100 / e.count) or 5, pageStep = e.count and math.floor(100 / e.count) or 25,
 					value = st.tune[key], onValueChange = function(v) st.tune[key] = v; changed() end },
 				builtin.TextView{ meta = { class = "utg-value, font-scale-body" },
-					text = inactive[key] and "-" or string.format("%d %%", st.tune[key]) },
+					text = inactive[key] and "-" or (e.count and string.format("%d", math.floor(st.tune[key] * e.count / 100 + 0.5))
+						or string.format("%d %%", st.tune[key])) },
 			})
 		end
 		items[#items + 1] = help("Lakes need natural basins: above 100 % there may be no more.")
