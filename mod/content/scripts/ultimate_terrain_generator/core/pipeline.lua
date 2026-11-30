@@ -69,6 +69,7 @@ M.TUNE = {
 	{ key = "hillHeight", max = 2 }, -- height of the hills (landform.HILL_AMP)
 	{ key = "detail", max = 2 },     -- surface detail on hills and slopes (detail.DETAIL_AMP)
 	{ key = "gullies", max = 2 },    -- erosion: spurs and gullies down the slopes (gullies.K1, K2)
+	{ key = "foreland", max = 3 },   -- foreland ramp towards the range (landform 2c, preset.foreland)
 	{ key = "coast", max = 2 },      -- coast roughness (shapes.COAST_RAG)
 	{ key = "rivers", max = 2 },     -- number of rivers (divides the drained area a river needs)
 	{ key = "lakes", max = 3 },      -- number of lakes (landform.LAKES_PER_WATER)
