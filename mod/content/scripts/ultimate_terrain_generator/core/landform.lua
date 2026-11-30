@@ -89,6 +89,10 @@ M.GLACIER_FLOOR = 380  -- metres: trough floor half-width for 1 km^2 of net accu
 M.GLACIER_MAX = 900    -- metres: widest floor half-width
 M.GLACIER_WALL = 1.0   -- trough wall slope at the outer edge of the wall zone (45 degrees)
 M.GLACIER_MIN_WALL = 200 -- metres: narrowest wall zone
+M.GLACIER_DEPTH = 110  -- metres: ice depth above the trough floor for 1 km^2 net accumulation area (times sqrt)
+M.GLACIER_DMAX = 220   -- metres: deepest ice
+M.GLACIER_REACH = 4    -- the ice reaches this many depths sideways beyond the floor
+M.GLACIER_U = 2.5      -- U shape within the ice: height share u becomes u^GLACIER_U
 M.GLACIER_RELAX = 4    -- smoothing passes of the trough floor and wall position
 M.GLACIER_MIN = 0.6e6 -- m^2: net accumulation area a channel needs to count as a glacier
 M.LIFT = 0.7       -- raised ground (plateaus) at lift 1, as a share of the Relief target height
@@ -484,7 +488,7 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 			end
 		end
 		-- only real glaciers: channel nodes with at least GLACIER_MIN of net accumulation area upstream
-		local seeds = { n = 0, x = {}, y = {}, node = {}, z = {}, half = {}, L = {} }
+		local seeds = { n = 0, x = {}, y = {}, node = {}, z = {}, half = {}, L = {}, D = {} }
 		for k = 1, n do
 			-- (river nodes too: a trough floor lies at the river, else the river cut a gorge into it later)
 			if channel[k] and Q[k] >= M.GLACIER_MIN then
@@ -493,6 +497,7 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 				seeds.n, seeds.node[id], seeds.z[id], seeds.half[id] = id, k, H[k], half
 				seeds.x[id], seeds.y[id] = ((k - 1) % w) * cell, floor((k - 1) / w) * cell
 				seeds.L[id] = max(M.GLACIER_MIN_WALL, 1.5 * half) -- wall zone
+				seeds.D[id] = min(M.GLACIER_DMAX, M.GLACIER_DEPTH * sqrt(Q[k] / 1e6)) * glacier
 			end
 		end
 		ice = {}
@@ -503,12 +508,13 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 			-- edge (the distance beyond it relaxed too). Taking each node's nearest point as it is drew steps and cliffs.
 			seeds.off = seeds.half
 			local best, cost = grid.nearestSeed(w, h, cell, seeds, nil, ctx)
-			local Fz, Cw, Lw, fixed = {}, {}, {}, {}
+			local Fz, Cw, Lw, Dw, fixed = {}, {}, {}, {}, {}
 			for k = 1, n do
 				local sId = best[k]
 				Fz[k] = sId > 0 and seeds.z[sId] or H[k]
 				Cw[k] = sId > 0 and max(0, cost[k]) or 1e6
 				Lw[k] = sId > 0 and seeds.L[sId] or M.GLACIER_MIN_WALL
+				Dw[k] = sId > 0 and seeds.D[sId] or 0
 			end
 			for id = 1, seeds.n do fixed[seeds.node[id]] = true end
 			local function isFixed(k) return fixed[k] end
@@ -516,12 +522,27 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 				grid.blur(Fz, w, h, 2, isFixed, ctx)
 				grid.blur(Cw, w, h, 2, nil, ctx)
 				grid.blur(Lw, w, h, 2, nil, ctx)
+				grid.blur(Dw, w, h, 2, nil, ctx)
 			end
 			local T = {}
-			for k = 1, n do T[k] = Fz[k] + M.GLACIER_WALL * Cw[k] * Cw[k] / (2 * Lw[k]) end
+			-- the ice filled the valley up to D (GLACIER_DEPTH x sqrt(Q), relaxed like the floor) above the floor. Within
+			-- the ice the valley's V becomes a U: a height u (share of D) is remapped to u^GLACIER_U, so the floor
+			-- widens and flattens and the walls steepen up to the ice line (the trough shoulder), where they meet the
+			-- untouched hillside above. The old trough profile dished out whole slopes instead (owner, 2026-11-30)
+			local pU = M.GLACIER_U
+			for k = 1, n do
+				local D = Dw[k]
+				local u = D > 1 and (H[k] - Fz[k]) / D or 2
+				-- only inside the ice's reach: within GLACIER_REACH x D of the floor's edge (fading out over the last quarter);
+				-- the nearest glacier is found for every node of the map, also far beyond any ice
+				local reach = 1 - smoothstep(0.75, 1, Cw[k] / max(1, M.GLACIER_REACH * D))
+				T[k] = (u > 0 and u < 1 and reach > 0) and H[k] + reach * (Fz[k] + D * u ^ pU - H[k]) or H[k]
+			end
 			for k = 1, n do
 				if not sea[k] and not water[k] and T[k] < H[k] - 0.01 then
-					ice[k] = min(1, (H[k] - T[k]) / 50)
+					-- polished smooth on the floor only; the walls keep their rough rock
+					local u = (H[k] - Fz[k]) / Dw[k]
+					ice[k] = 1 - smoothstep(0.15, 0.45, u)
 					H[k] = T[k]
 				end
 			end
