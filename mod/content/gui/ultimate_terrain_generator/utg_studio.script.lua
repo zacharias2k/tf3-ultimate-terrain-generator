@@ -352,6 +352,7 @@ local TUNE_LABELS = {
 	gullies = "Erosion",
 	passHeight = "Pass height",
 	passCount = "Number of passes",
+	passValleys = "Pass valleys",
 }
 -- What each slider does on the map, in plain words for players new to terrain generation (owner 2026-10-13, REVIEW B2:
 -- "'Hill Country' and 'Hill Height' need at least a tooltip explaining what they do"). Each text follows the core's
@@ -376,6 +377,7 @@ local TUNE_TIPS = {
 	meander = "How much the rivers wind. 0 % gives almost straight rivers that follow the valley's gentle curve, easy to run a railway beside; raise it for wide, looping bends.",
 	passCount = "How many passes cross the range (1 to 5; 2 as before). The passes are spread over the width of the map. Mountain Range with Passes only.",
 	passHeight = "How high the passes cross the range. Higher passes mean a longer climb at the same grade, so railways need more length (loops, longer ramps) to cross. 0 % gives the low passes of earlier versions. Mountain Range with Passes only.",
+	passValleys = "How the pass routes run. At 100 % each pass climbs two natural valleys from both sides to a saddle in the crest, winding where the valleys wind. 0 % gives the straight cut through the range of earlier versions. Mountain Range with Passes only.",
 	valley = "How wide the flat valley floors along the rivers are. Wider valleys give more flat land beside the rivers for towns, stations and railways; at 0 % the valleys are narrow with steep sides.",
 }
 -- The Terrain box's tooltip per climate (core/climate.lua profile key; a climate it does not know gets Temperate's, as

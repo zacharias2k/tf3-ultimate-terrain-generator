@@ -71,6 +71,7 @@ M.TUNE = {
 	{ key = "gullies", max = 2 },    -- erosion: spurs and gullies down the slopes (gullies.K1, K2)
 	{ key = "passHeight", max = 2 }, -- how high the pass cols lie (shapes mountain_passes notch; 0 = r4)
 	{ key = "passCount", max = 2.5, count = 2 }, -- number of passes: 2 x this (1 .. 5; the Studio shows the count)
+	{ key = "passValleys", max = 1 }, -- passes follow two valleys up to a col instead of a cut (passes.trace; 0 = cut)
 	{ key = "coast", max = 2 },      -- coast roughness (shapes.COAST_RAG)
 	{ key = "rivers", max = 2 },     -- number of rivers (divides the drained area a river needs)
 	{ key = "lakes", max = 3 },      -- number of lakes (landform.LAKES_PER_WATER)

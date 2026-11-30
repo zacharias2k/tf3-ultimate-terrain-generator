@@ -806,7 +806,13 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 	--     Gentle and Mountainous ran 5-8 % over target on average, single passes up to a third).
 	local passRaise = (tune.passHeight or 1) -- (passes.lua: 0 = graded railway floor as r4, 1 = natural pass)
 	local passSide = 1 + M.PASS_SIDE * (tune.passHeight or 1)
-	local corridors = passes.build(H, g, shape.corridors, relief, M.BEACH, M.PASS_FLOOR * 0.5, passRaise, settings.seed)
+	-- Pass valleys: each route follows the drainage of the heights so far (river valleys, massifs) from its col down
+	-- both sides (passes.trace), instead of the straight axis
+	local axes = shape.corridors
+	if shape.cols and (tune.passValleys or 1) > 0 and axes and #axes > 0 then
+		axes = passes.trace(hydrology.flood(H, g, shape.sea, shape.outlets, ctx), g, shape.cols, axes, H)
+	end
+	local corridors = passes.build(H, g, axes, relief, M.BEACH, M.PASS_FLOOR * 0.5, passRaise, settings.seed)
 	local calm -- pass-floor factor per node (0 on the floor, 1 away from it), only where passes exist
 	if #corridors > 0 then
 		-- seeds on the axis; each node takes the floor height of its nearest axis point (plain distance, as for the
