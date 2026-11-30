@@ -159,12 +159,12 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 	local WK, WB, WWL = M.WALL_K, M.WALL_BACK, M.WALL_WL
 	local function wall(kv, x, y)
 		local e = kv - WK + 0.06 * sn(x / 260, y / 260) + 0.03 * sn(x / 90 + 5.3, y / 90 - 2.1)
-		if e < -0.1 or e > WB then return 0 end
+		if e < -0.1 or e > WB then return 0, 0 end
 		local q = (e + M.WALL_EDGE) / (2 * M.WALL_EDGE) -- the wall: hardness WALL_K +- WALL_EDGE
 		q = q < 0 and 0 or (q > 1 and 1 or q)
 		local back = e > 0 and 1 - (e / WB) ^ 2 or 1
 		local hgt = M.WALL_H * (0.55 + 0.45 * sn(x / WWL + 31.7, y / WWL - 12.2))
-		return hgt * q * q * (3 - 2 * q) * back
+		return hgt * q * q * (3 - 2 * q) * back, (q > 0 and q < 1) and hgt or 0
 	end
 	-- coarse rows whose cubic reads any roughness; rows of plain, floodplain or sea get no detail and are skipped
 	local roughRow = {}
@@ -227,6 +227,9 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 
 	-- pass 2: columns, detail, puddle guard
 	local H = {}
+	-- wall heights on a 16 m grid (for the talus below the walls; nil without walls)
+	local WH, w16 = nil, floor((Wf - 1) / 4) + 1
+	if tmpS and tmpK then WH = {} end
 	for j = 0, Hf - 1 do
 		local jc, ph = floor(j / R), j % R
 		local r0 = (jc > 0 and jc - 1 or 0) * Wf + 1
@@ -259,7 +262,14 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 				local sv = w0 * tmpS[r0 + i] + w1 * tmpS[r1 + i] + w2 * tmpS[r2 + i] + w3 * tmpS[r3 + i]
 				if sv > 0.01 then
 					local kv = w0 * tmpK[r0 + i] + w1 * tmpK[r1 + i] + w2 * tmpK[r2 + i] + w3 * tmpK[r3 + i]
-					v = v + min(1, sv) * wall(kv, i * 4, j * 4)
+					local wv, face = wall(kv, i * 4, j * 4)
+					local f = min(1, sv)
+					v = v + f * wv
+					-- the wall's face (not the raised ground behind it): the scree sources
+					if face * f > 5 then
+						local q = floor(j / 4) * w16 + floor(i / 4) + 1
+						if face * f > (WH[q] or 0) then WH[q] = face * f end
+					end
 				end
 			end
 			if v > from then
@@ -292,7 +302,7 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 		end
 		if ctx then ctx.tick() end
 	end
-	return H
+	return H, WH and { h = WH, w = w16, hgt = floor((Hf - 1) / 4) + 1 } or nil
 end
 
 -- Carve the river courses. Points closer than a width-dependent step are skipped (the chord error of the
@@ -355,6 +365,136 @@ function M.carve(H, Wf, Hf, paths, ctx)
 						if prof < -depth then prof = -depth end
 						local k = row + i
 						if prof < H[k] then H[k] = prof end
+					end
+				end
+			end
+		end
+		if ctx then ctx.tick() end
+	end
+end
+
+--[[ Talus below the rock walls (TALUS; pipeline after upsample, before the rivers are carved). Rock falling from a wall
+  piles up at its foot as a cone at the angle of repose (TALUS_SLOPE, ~33 degrees). On a 16 m grid: every cell with a
+  wall is a source at the height of the wall's foot (the lowest cell around it) plus a share TALUS_TOP x strength of
+  the wall's height; the talus surface falls from the sources at TALUS_SLOPE (an upper envelope of cones, two sweeps
+  each way). Where it lies above the ground it is added, so it only fills the foot of a wall and the hollows below;
+  ground steeper than the cone, and everything above the wall's foot, is untouched. Only raises (no puddles). ]]
+M.TALUS_SLOPE = 0.62 -- m/m: angle of repose
+M.TALUS_MAX = 25     -- metres: thickest scree (times the strength)
+M.TALUS_TOP = 0.5    -- share of the wall's height the talus reaches up the wall (times the strength)
+function M.talus(H, Wf, Hf, walls, strength, ctx)
+	if not walls or strength <= 0 then return end
+	local WH, w, h = walls.h, walls.w, walls.hgt
+	local n = w * h
+	local function at(i, j) return H[min(Hf - 1, j * 4) * Wf + min(Wf - 1, i * 4) + 1] end
+	local T, any = {}, false
+	local ninf = -math.huge
+	for k = 1, n do T[k] = ninf end
+	for k, wh in pairs(WH) do
+		local i, j = (k - 1) % w, floor((k - 1) / w)
+		local lo = math.huge
+		for dj = -1, 1 do
+			for di = -1, 1 do
+				local ii, jj = i + di, j + dj
+				if ii >= 0 and ii < w and jj >= 0 and jj < h then lo = min(lo, at(ii, jj)) end
+			end
+		end
+		T[k] = lo + M.TALUS_TOP * min(2, strength) * wh
+		any = true
+	end
+	if not any then return end
+	local d1, d2 = M.TALUS_SLOPE * 16, M.TALUS_SLOPE * 16 * 1.41421356
+	-- scree only comes to rest where the ground is gentler than its own slope, and only on the ground below its wall:
+	-- the cones do not spread over steeper ground (it buried whole steep faces in flat planes) nor on through ground
+	-- they lie below (through ridges); its thickness is capped
+	local G, ok = {}, {}
+	for k = 1, n do
+		local i, j = (k - 1) % w, floor((k - 1) / w)
+		local z = at(i, j)
+		G[k] = z
+		local gx = (at(min(w - 1, i + 1), j) - at(max(0, i - 1), j)) / 32
+		local gy = (at(i, min(h - 1, j + 1)) - at(i, max(0, j - 1))) / 32
+		local sl = sqrt(gx * gx + gy * gy)
+		-- how much scree stays here: none on ground steeper than its own slope
+		local t = (sl - 0.7 * M.TALUS_SLOPE) / (0.3 * M.TALUS_SLOPE)
+		t = t < 0 and 0 or (t > 1 and 1 or t)
+		ok[k] = 1 - t * t * (3 - 2 * t)
+	end
+	local j0, j1 = h, -1
+	for k in pairs(WH) do local j = floor((k - 1) / w); j0, j1 = min(j0, j), max(j1, j) end
+	local reach = floor(400 / 16)
+	j0, j1 = max(0, j0 - reach), min(h - 1, j1 + reach)
+	for _ = 1, 2 do
+		for j = j0, j1 do
+			for i = 0, w - 1 do
+				local k = j * w + i + 1
+				local v = T[k]
+				if i > 0 and T[k - 1] - d1 > v then v = T[k - 1] - d1 end
+				if j > j0 then
+					if T[k - w] - d1 > v then v = T[k - w] - d1 end
+					if i > 0 and T[k - w - 1] - d2 > v then v = T[k - w - 1] - d2 end
+					if i < w - 1 and T[k - w + 1] - d2 > v then v = T[k - w + 1] - d2 end
+				end
+				if WH[k] == nil and v < G[k] - 30 then v = ninf end
+				T[k] = v
+			end
+			if ctx then ctx.tick() end
+		end
+		for j = j1, j0, -1 do
+			for i = w - 1, 0, -1 do
+				local k = j * w + i + 1
+				local v = T[k]
+				if i < w - 1 and T[k + 1] - d1 > v then v = T[k + 1] - d1 end
+				if j < j1 then
+					if T[k + w] - d1 > v then v = T[k + w] - d1 end
+					if i < w - 1 and T[k + w + 1] - d2 > v then v = T[k + w + 1] - d2 end
+					if i > 0 and T[k + w - 1] - d2 > v then v = T[k + w - 1] - d2 end
+				end
+				if WH[k] == nil and v < G[k] - 30 then v = ninf end
+				T[k] = v
+			end
+			if ctx then ctx.tick() end
+		end
+	end
+	-- smooth the cone surface and the rest mask (16 m sources and single-node samples drew blocks and steps)
+	for k = 1, n do if T[k] == ninf then T[k] = G[k] - 30 end end
+	local function blur3(a)
+		local b = {}
+		for j = j0, j1 do
+			for i = 0, w - 1 do
+				local s, c = 0, 0
+				for dj = max(j0, j - 1), min(j1, j + 1) do
+					for di = max(0, i - 1), min(w - 1, i + 1) do s = s + a[dj * w + di + 1]; c = c + 1 end
+				end
+				b[j * w + i + 1] = s / c
+			end
+		end
+		for j = j0, j1 do for i = 0, w - 1 do local k = j * w + i + 1; a[k] = b[k] end end
+		if ctx then ctx.tick() end
+	end
+	for _ = 1, 2 do blur3(T); blur3(ok) end
+	-- add it at 4 m (bilinear), only where it lies above the ground, at most TALUS_MAX thick
+	local cap = M.TALUS_MAX * min(2, strength)
+	for j = j0 * 4, min(Hf - 1, j1 * 4 + 3) do
+		local jt = floor(j / 4)
+		local fy = (j - jt * 4) / 4
+		local ja = min(jt + 1, h - 1)
+		local row = j * Wf + 1
+		for i = 0, Wf - 1 do
+			local it = floor(i / 4)
+			local a = T[jt * w + it + 1]
+			if a > ninf then
+				local fx = (i - it * 4) / 4
+				local ib = min(it + 1, w - 1)
+				local b, c, d = T[jt * w + ib + 1], T[ja * w + it + 1], T[ja * w + ib + 1]
+				if b > ninf and c > ninf and d > ninf then
+					local t = (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
+					local k = row + i
+					if t > H[k] then
+						local ka, kb, kc, kd = jt * w + it + 1, jt * w + ib + 1, ja * w + it + 1, ja * w + ib + 1
+						local o = (ok[ka] * (1 - fx) + ok[kb] * fx) * (1 - fy) + (ok[kc] * (1 - fx) + ok[kd] * fx) * fy
+						-- thickness grows smoothly towards the cap (no flat-topped aprons)
+						H[k] = H[k] + o * cap * (1 - math.exp(-(t - H[k]) / cap))
 					end
 				end
 			end
