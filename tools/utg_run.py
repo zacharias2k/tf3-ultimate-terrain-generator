@@ -25,6 +25,10 @@ import time
 import numpy as np
 from PIL import Image
 from lupa import lua52
+try:
+    from lupa import luajit21
+except ImportError:  # LuaJIT is optional: --lua52 is always there
+    luajit21 = None
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONTENT = os.path.join(ROOT, "mod", "content")
@@ -68,7 +72,7 @@ end
 function host.writeHeights(result, path)
     local H, w, h = result.heights, result.w, result.h
     local f = assert(io.open(path, "wb"))
-    local floor, char, unpack = math.floor, string.char, table.unpack
+    local floor, char, unpack = math.floor, string.char, (table.unpack or unpack)
     local CH = 2000
     local buf = {}
     for j = 0, h - 1 do
@@ -182,6 +186,8 @@ def main():
                     help="override a setting, e.g. --set relief=4 --set tune.gullies=1.5")
     ap.add_argument("--view", type=int, default=2048, help="width of the shaded PNG in pixels (0 = full size)")
     ap.add_argument("--no-height", action="store_true", help="skip the 16-bit heightmap PNG")
+    ap.add_argument("--lua52", action="store_true",
+                    help="run on Lua 5.2 as the game does (slow); default LuaJIT, about 7 x faster, same heights")
     ap.add_argument("--crop", action="append", default=[], metavar="X,Y,W,H",
                     help="also write <name>_crop[_N].png at full 4 m resolution: a W x H metre rectangle whose "
                          "south-west corner is (X, Y) metres from the map's south-west corner (repeatable)")
@@ -199,7 +205,8 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     base = os.path.join(args.out, name)
 
-    lua = lua52.LuaRuntime(unpack_returned_tuples=True)
+    runtime = lua52 if (args.lua52 or luajit21 is None) else luajit21
+    lua = runtime.LuaRuntime(unpack_returned_tuples=True)
     host = lua.execute(LUA_HOST, CONTENT.replace("\\", "/"), PREFIX, H_SCALE, H_OFFSET)
 
     t0 = time.time()
