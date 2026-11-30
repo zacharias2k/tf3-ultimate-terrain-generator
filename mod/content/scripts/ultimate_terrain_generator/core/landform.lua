@@ -82,6 +82,7 @@ M.LAKES_PER_WATER = { 1, 3, 5 } -- Dry, Normal, Wet (times the map type's factor
 -- relief cap per Relief: mean slope from the coast inland (small land). Middle steps 2026-10-12 (REVIEW B13): set so
 -- Island Chain's 99th-percentile height steps evenly (0.075 / 0.1 / 0.14 left it at 0.20 / 0.42 / 0.71 of the way)
 M.LAND_SLOPE = { 0.05, 0.088, 0.125, 0.16, 0.18 }
+M.FORELAND_ROUGH = 0.7 -- surface detail on the raised foreland (share of the hill country's)
 M.FORELAND_TOP = 0.6 -- foreland ramp (preset.foreland): the range starts where the smoothed uplift reaches this share
 M.GLACIER_ELA = 0.85    -- ice-age snow line: height percentile of the land (3d)
 M.GLACIER_MELT = 5    -- melting below the snow line: cells of area lost per node at sea level (tongue length)
@@ -340,7 +341,10 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 	--     distances to the sea or edge and to the range (where the smoothed uplift reaches FORELAND_TOP of its span).
 	--     Rivers stay at 0 m and cut valleys into it (slope limit below, river valleys in step 5), like the lift in 2b.
 	local foreland = (preset.foreland or 0) * (tune.foreland or 1)
+	local fore -- per node 0..1: how far up the ramp (the raised land gets surface detail: it was left glassy smooth)
 	if foreland > 0 then
+		fore = {}
+		for k = 1, n do fore[k] = 0 end
 		local us = {}
 		for k = 1, n do us[k] = U[k] end
 		for _ = 1, 3 do grid.blur(us, w, h, 8, nil, ctx) end
@@ -370,6 +374,7 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 			if not sea[k] and not water[k] then
 				local r = dLow[k] / max(dLow[k] + dRange[k], 1)
 				H[k] = H[k] + amp * r * r * (3 - 2 * r)
+				fore[k] = r * r * (3 - 2 * r)
 			end
 		end
 	end
@@ -1123,6 +1128,7 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 				local gy = (H[k + (j < h - 1 and w or 0)] - H[k - (j > 0 and w or 0)]) / cell
 				local sl = sqrt(gx * gx + gy * gy) * 0.5
 				local r = max(rough[k], smoothstep(0.04, 0.2, sl))
+				if fore then r = max(r, M.FORELAND_ROUGH * fore[k]) end
 				if calm then r = r * calm[k] end
 				if ice then r = r * (1 - ice[k]) end -- ice-polished trough floors and lower walls are smooth
 				rough[k] = r
