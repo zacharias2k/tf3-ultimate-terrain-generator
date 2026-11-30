@@ -34,3 +34,13 @@ Case files: `sizeX`, `sizeY` (metres) and `settings` as `pipeline.run` takes the
 Slider values are multipliers: 100 % in the Studio = 1.0 here.
 
 Timing (cloud VM, 1 core): 24 km map about 45 s, 6 km about 8 s.
+
+## Geology prototype (branch geology-proto)
+
+`tune.geology` sets the strength of the rock hardness (0 = map as before, 1 default, up to 2). Each run also writes
+`<name>_K.npy` (hardness map). `geo_view.py` puts runs side by side, optionally with the hardness map:
+
+    python tools/utg_run.py tools/cases/passes_default.json --name geo0  --set tune.geology=0
+    python tools/utg_run.py tools/cases/passes_default.json --name geo15 --set tune.geology=1.5
+    python tools/geo_view.py tools/out/geo_vergleich.png geo0 geo15 --k geo15
+    python tools/geo_view.py tools/out/geo_mitte.png geo0 geo15 --region 9000,9000,8000,8000
