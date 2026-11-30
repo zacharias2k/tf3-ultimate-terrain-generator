@@ -42,8 +42,8 @@ M.STRATA_WALL = 2.5    -- slope of a hard bed's wall (68 degrees)
 M.STRATA_DIP = 0.04    -- m per m: tilt of the beds
 M.STRATA_FOLD = 60     -- metres: up and down of the beds by a slow fold
 M.STRATA_FOLD_WL = 2500
-M.STRATA_FACIES = 0.25 -- how much of a hard bed is hard along its run (higher: longer walls)
-M.STRATA_FACIES_WL = 900 -- metres: a hard bed changes along its run over this distance
+M.STRATA_FACIES = 0.55 -- how much of a hard bed is hard along its run (higher: longer walls)
+M.STRATA_FACIES_WL = 4000-- metres: a hard bed changes along its run over this distance
 M.WALL_K = 0.55      -- rock walls: hardness of the boundary they stand on (hard rock above, softer below)
 M.WALL_EDGE = 0.025  -- hardness either side of WALL_K over which the wall rises (~10-20 m wide)
 M.WALL_BACK = 0.3    -- hardness beyond the wall over which its raise fades out uphill
@@ -115,7 +115,7 @@ end
 -- steps: coarse rock-step strength 0..1 (landform.lua, from geology; nil = none)
 -- win (optional, tools only): { i0, i1, j0, j1 } 4 m nodes; only this window is computed (H holds nothing elsewhere)
 -- strata: coarse strength of the rock layers 0..1 (landform.lua, steep ground with geology; nil = none)
-function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, steps, K, win, strata, strataSl)
+function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, steps, K, win, strata, strataSl, phi)
 	local R = floor(g.cell / 4 + 0.5)
 	local wc, hcN = g.w, g.h
 	local W0, W1, W2, W3 = {}, {}, {}, {}
@@ -208,6 +208,7 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 	  average slope stays. The walls are as high as the hard beds are thick (tens to over a hundred metres). ]]
 	local tmpT = strata and rows(strata)
 	local tmpTS = strata and strataSl and rows(strataSl)
+	local tmpP = strata and phi and rows(phi)
 	local beds, bedAt
 	if strata then
 		local r = noise.rng(noise.derive(seed, "strata"))
@@ -361,7 +362,9 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 					local p = 2 * it + 1
 					local fold = (tA[p] * (1 - fx) + tA[p + 2] * fx) * (1 - fy) + (tB[p] * (1 - fx) + tB[p + 2] * fx) * fy
 					local fac = (tA[p + 1] * (1 - fx) + tA[p + 3] * fx) * (1 - fy) + (tB[p + 1] * (1 - fx) + tB[p + 3] * fx) * fy
-					local off = i * 4 * sdx + j * 4 * sdy + fold
+					-- the beds' offset: folded up near the crest, flat in the foreland (geology phi), plus a slow wave
+					local off = fold + (tmpP and (w0 * tmpP[r0 + i] + w1 * tmpP[r1 + i] + w2 * tmpP[r2 + i] + w3 * tmpP[r3 + i])
+						or (i * 4 * sdx + j * 4 * sdy))
 					local u = v + off
 					if u > SF and u < Z0 - 1 then
 						local b = beds[bedAt[floor(u - SF)]]
