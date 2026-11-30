@@ -190,7 +190,9 @@ function M.new(hc, rough, g, settings, seed, Wf, Hf, ctx)
 					if st > 1e-4 then
 						v2 = gaborValue(x / l2 + s2, y / l2 - s2, ty2 / st, -tx2 / st, jx, jy, ph)
 					end
-					val = a1 * v1 + k2 * min(st, 1) * l2 * r * v2
+					-- side gullies only on the flanks of the main ones: in their floor (and on their crest) the side
+					-- gullies of both flanks meet at opposite angles and drew a row of pits and bumps (2026-11-30)
+					val = a1 * v1 + k2 * min(st, 1) * l2 * r * v2 * max(0, 1 - v1 * v1) ^ 2
 				end
 			end
 			out[it + 1] = val
