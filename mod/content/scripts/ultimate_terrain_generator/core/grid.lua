@@ -90,6 +90,61 @@ end
   ids, 0 = none) and cost (array of distance - off, math.huge where no seed is within maxCost). Two rounds of a
   forward and a backward sweep; each node tries the seeds of its already-swept neighbours. The result is exact
   for single points and within a fraction of a cell for lines, which is all the terrain needs. ]]
+-- Lower envelope of surfaces that rise from seeds: per node the seed s with the smallest profile(s, d), d = distance
+-- from the seed (metres), propagated like nearestSeed (two sweeps of 8 neighbours, twice). Returns best, value.
+-- seeds = { n, x = {}, y = {}, node = {} }; profile(s, d) must grow with d.
+function M.lowerEnvelope(w, h, cell, seeds, profile, ctx)
+	local n = w * h
+	local best, val = {}, {}
+	local huge = math.huge
+	for k = 1, n do best[k] = 0; val[k] = huge end
+	local sx, sy = seeds.x, seeds.y
+	for s = 1, seeds.n do
+		local k = seeds.node[s]
+		local v = profile(s, 0)
+		if v < val[k] then val[k] = v; best[k] = s end
+	end
+	local function try(k, x, y, nb)
+		local s = best[nb]
+		if s > 0 then
+			local dx, dy = x - sx[s], y - sy[s]
+			local v = profile(s, sqrt(dx * dx + dy * dy))
+			if v < val[k] then val[k] = v; best[k] = s end
+		end
+	end
+	for _ = 1, 2 do
+		for j = 0, h - 1 do
+			local y = j * cell
+			for i = 0, w - 1 do
+				local k = j * w + i + 1
+				local x = i * cell
+				if i > 0 then try(k, x, y, k - 1) end
+				if j > 0 then
+					try(k, x, y, k - w)
+					if i > 0 then try(k, x, y, k - w - 1) end
+					if i < w - 1 then try(k, x, y, k - w + 1) end
+				end
+			end
+			if ctx then ctx.tick() end
+		end
+		for j = h - 1, 0, -1 do
+			local y = j * cell
+			for i = w - 1, 0, -1 do
+				local k = j * w + i + 1
+				local x = i * cell
+				if i < w - 1 then try(k, x, y, k + 1) end
+				if j < h - 1 then
+					try(k, x, y, k + w)
+					if i < w - 1 then try(k, x, y, k + w + 1) end
+					if i > 0 then try(k, x, y, k + w - 1) end
+				end
+			end
+			if ctx then ctx.tick() end
+		end
+	end
+	return best, val
+end
+
 function M.nearestSeed(w, h, cell, seeds, maxCost, ctx)
 	local n = w * h
 	local best, cost = {}, {}

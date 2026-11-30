@@ -82,6 +82,15 @@ M.LAKES_PER_WATER = { 1, 3, 5 } -- Dry, Normal, Wet (times the map type's factor
 -- relief cap per Relief: mean slope from the coast inland (small land). Middle steps 2026-10-12 (REVIEW B13): set so
 -- Island Chain's 99th-percentile height steps evenly (0.075 / 0.1 / 0.14 left it at 0.20 / 0.42 / 0.71 of the way)
 M.LAND_SLOPE = { 0.05, 0.088, 0.125, 0.16, 0.18 }
+M.GLACIER_ELA = 0.2    -- ice-age snow line: share of the land's height span (3d)
+M.GLACIER_MELT = 5    -- melting below the snow line: cells of area lost per node at sea level (tongue length)
+M.GLACIER_FLOOR = 380  -- metres: trough floor half-width for 1 km^2 of net accumulation area (times sqrt)
+M.GLACIER_MAX = 900    -- metres: widest floor half-width
+M.GLACIER_WALL = 1.0   -- trough wall slope at the outer edge of the wall zone (45 degrees)
+M.GLACIER_MIN_WALL = 200 -- metres: narrowest wall zone
+M.GLACIER_FOOT = -9   -- glacier tongues end at this share of the snow line's height
+M.GLACIER_RELAX = 4    -- smoothing passes of the trough floor and wall position
+M.GLACIER_MIN = 0.6e6 -- m^2: net accumulation area a channel needs to count as a glacier
 M.LIFT = 0.7       -- raised ground (plateaus) at lift 1, as a share of the Relief target height
 M.PASS_FLOOR = 140 -- metres: flat floor of a pass corridor (room for a road and a double track)
 M.PASS_CALM = 120  -- metres beyond the pass floor over which the fine detail returns
@@ -392,6 +401,85 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 		end
 	end
 	slopeLimit(1)
+
+	-- 3d. glaciers (preset.glacier x tune.glacier; 0 = none). Ice-age glaciers widen the mountain valleys into troughs:
+	--     only removes rock, never adds. Snow gathers above an ice-age snow line (GLACIER_ELA of the land's height
+	--     span) and melts below it; the ice flows down the drainage tree, so every channel node carries an ice flux Q
+	--     (m^2 of net accumulation area upstream). Where Q > 0 the valley gets a flat floor at the channel's height,
+	--     half as wide as GLACIER_FLOOR x sqrt(Q / 1 km^2), and steep walls rising from it (slope GLACIER_WALL at the
+	--     edge of a wall zone 1.5 floor half-widths wide, steeper beyond) until they meet the old surface. Cirques and
+	--     sharp ridges come by themselves: a glacier's head is a floor with walls all round, and where the walls of two
+	--     neighbouring glaciers meet, only a narrow ridge of the old surface is left. The floor never sinks below the
+	--     channel, so no hollow is made (no puddles); lakes, river valleys and passes are built after this.
+	local ice -- per node 0..1: how much a glacier shaped it (for later steps)
+	local glacier = (preset.glacier or 0) * (tune.glacier or 1)
+	if glacier > 0 then
+		local hmin, hmax = math.huge, -math.huge
+		for k = 1, n do
+			if not sea[k] and not water[k] then hmin, hmax = min(hmin, H[k]), max(hmax, H[k]) end
+		end
+		local ela = hmin + M.GLACIER_ELA * (hmax - hmin)
+		local range = max(hmax - ela, 1)
+		local Q, area = {}, cell * cell
+		for k = 1, n do Q[k] = 0 end
+		for idx = #order, 1, -1 do -- sources first: each node passes its ice to its receiver
+			local c = order[idx]
+			if not sea[c] then
+				-- net accumulation: up to one cell of area per node near the top, melting below the snow line
+				-- gain above the snow line (full from a quarter of the way to the top), loss below it growing with the depth
+				-- under the snow line: GLACIER_MELT cells of area per node at sea level
+				local q = Q[c] + area * (H[c] > ela and min(1, 4 * (H[c] - ela) / range) or M.GLACIER_MELT * (H[c] - ela) / ela)
+				Q[c] = max(0, q)
+				local r = recv[c]
+				if r > 0 and Q[c] > 0 then Q[r] = Q[r] + Q[c] end
+			end
+		end
+		-- only real glaciers: channel nodes with at least GLACIER_MIN of net accumulation area upstream
+		local seeds = { n = 0, x = {}, y = {}, node = {}, z = {}, half = {}, L = {} }
+		for k = 1, n do
+			-- the tongue thins out below the snow line and ends at GLACIER_FOOT of it (no troughs cut into the low hills)
+			local foot = smoothstep(M.GLACIER_FOOT * ela, ela, H[k])
+			-- (river nodes too: a trough floor lies at the river, else the river cut a gorge into it later)
+			if channel[k] and Q[k] >= M.GLACIER_MIN and foot > 0 then
+				local id = seeds.n + 1
+				local half = min(M.GLACIER_MAX, M.GLACIER_FLOOR * sqrt(Q[k] / 1e6)) * glacier * foot
+				seeds.n, seeds.node[id], seeds.z[id], seeds.half[id] = id, k, H[k], half
+				seeds.x[id], seeds.y[id] = ((k - 1) % w) * cell, floor((k - 1) / w) * cell
+				seeds.L[id] = max(M.GLACIER_MIN_WALL, 1.5 * half) -- wall zone
+			end
+		end
+		ice = {}
+		for k = 1, n do ice[k] = 0 end
+		if seeds.n > 0 then
+			-- the trough surface: a floor that runs smoothly between the glacier points (their heights held fixed while
+			-- the rest is relaxed: no steps where the nearest point changes, no hollows) and walls rising from the floor's
+			-- edge (the distance beyond it relaxed too). Taking each node's nearest point as it is drew steps and cliffs.
+			seeds.off = seeds.half
+			local best, cost = grid.nearestSeed(w, h, cell, seeds, nil, ctx)
+			local Fz, Cw, Lw, fixed = {}, {}, {}, {}
+			for k = 1, n do
+				local sId = best[k]
+				Fz[k] = sId > 0 and seeds.z[sId] or H[k]
+				Cw[k] = sId > 0 and max(0, cost[k]) or 1e6
+				Lw[k] = sId > 0 and seeds.L[sId] or M.GLACIER_MIN_WALL
+			end
+			for id = 1, seeds.n do fixed[seeds.node[id]] = true end
+			local function isFixed(k) return fixed[k] end
+			for _ = 1, M.GLACIER_RELAX do
+				grid.blur(Fz, w, h, 2, isFixed, ctx)
+				grid.blur(Cw, w, h, 2, nil, ctx)
+				grid.blur(Lw, w, h, 2, nil, ctx)
+			end
+			local T = {}
+			for k = 1, n do T[k] = Fz[k] + M.GLACIER_WALL * Cw[k] * Cw[k] / (2 * Lw[k]) end
+			for k = 1, n do
+				if not sea[k] and not water[k] and T[k] < H[k] - 0.01 then
+					ice[k] = min(1, (H[k] - T[k]) / 50)
+					H[k] = T[k]
+				end
+			end
+		end
+	end
 
 	-- 3c. strait banks (Sea Strait only: shape.plain / shape.bluff, shapes.lua; DESIGN 23), measured from the coast
 	--     (coastDist; the water line lies about half a cell beyond the last land node). The shore plain is a cap, like a
@@ -963,13 +1051,14 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 				local sl = sqrt(gx * gx + gy * gy) * 0.5
 				local r = max(rough[k], smoothstep(0.04, 0.2, sl))
 				if calm then r = r * calm[k] end
+				if ice then r = r * (1 - ice[k]) end -- ice-polished trough floors and lower walls are smooth
 				rough[k] = r
 			else
 				rough[k] = 0
 			end
 		end
 	end
-	return { h = H, kind = kind, lakes = lakes, corridors = corridors, rough = rough, sLimit = sLimit, reliefScale = s,
+	return { h = H, kind = kind, lakes = lakes, corridors = corridors, rough = rough, sLimit = sLimit, reliefScale = s, ice = ice,
 		lakesWanted = want }
 end
 
