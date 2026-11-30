@@ -29,10 +29,19 @@ M.UNIT = 1200          -- metres: mean thickness of a band at the surface
 M.FORELAND = { 0.0, 0.15 } -- uplift share over which the bands fade into the soft foreland (molasse)
 M.BEND_WL = 4000       -- metres: wavelength of the bending noise
 M.BEND = 0.6           -- units: how far the bands wander
-M.CREST = 0.7          -- crest of the smoothed uplift (share of its top) that carries the hard core
+M.CREST_R = 20         -- cells: box radius of the smoothing that leaves only the main crest (three passes, ~4 km)
+M.CREST = 0.6          -- crest of the smoothed uplift (share of its top) that carries the hard core
+M.CREST_MIN = 3000     -- metres: shorter crest pieces carry no core
 M.CORE_W = 1500        -- metres: half-width of the hard core either side of the crest
 M.HARD = { 0.1, 0.5, 0.9 } -- soft, medium, hard (core and pass pockets; the bands draw their own, below)
 M.KINDS = { { 0.45, 0.03, 0.25 }, { 0.35, 0.35, 0.6 }, { 0.2, 0.7, 1.0 } } -- per kind: share, hardness from .. to
+M.CORE_KINDS = { { 0.0, 0, 0 }, { 0.3, 0.4, 0.6 }, { 0.7, 0.7, 1.0 } } -- the core: hard with medium slivers
+M.CORE_THICK = { 0.15, 0.4, 0.3, 0.9 } -- core units (UNIT): medium from .. to, hard from .. to
+M.WITHIN = 0.12       -- hardness varies by this much inside a unit (wavelength WITHIN_WL)
+M.WITHIN_WL = 900     -- metres
+M.REGION = 20         -- cells: box radius of the regional mean (two passes, ~2.5 km at 64 m)
+M.NEUTRAL = 0.75      -- share of the regional deviation from medium hardness taken out: geology shapes the land
+                      -- locally (ribs, valleys) but does not lower or raise whole regions
 M.POCKET_K = 0.45     -- pass pocket: weaker than the core, but not so soft that the col sinks below today's
 M.EDGE = 0.08          -- units: blend at a band border
 M.FAULTS = 3
@@ -51,6 +60,7 @@ function M.build(shape, g, seed, ctx)
 	local sea, U = shape.sea, shape.U
 	local r = noise.rng(noise.derive(seed, "geology"))
 	local pn = noise.perlin(noise.derive(seed, "geobend"))
+	local pw = noise.perlin(noise.derive(seed, "geowithin"))
 
 	-- smoothed uplift, normalised over the land: 0 foreland .. 1 axis
 	local us = {}
@@ -63,26 +73,38 @@ function M.build(shape, g, seed, ctx)
 	end
 	local span = max(hi - lo, 1e-9)
 
-	-- the stratigraphic column: mostly soft and medium units; hard ones are rare and either thin (barely a rib) or a
-	-- thick platform (the walls and plateaus); every unit has its own hardness; never two of a kind in a row
-	local top, hv, last, acc = {}, {}, 0, 0
-	for u = 1, 80 do
-		local p, kd = r:next(), 1
-		if p > M.KINDS[1][1] then kd = p > M.KINDS[1][1] + M.KINDS[2][1] and 3 or 2 end
-		if kd == last then kd = kd % 3 + 1 end
-		local q = r:next()
-		local th = 0.3 + 0.9 * q
-		if kd == 3 then th = q < 0.5 and 0.2 + 0.4 * q or 0.9 + 1.6 * q end
-		acc = acc + th
-		local k3 = M.KINDS[kd]
-		top[u], hv[u], last = acc, k3[2] + (k3[3] - k3[2]) * r:next(), kd
+	-- the stratigraphic columns: units of random thickness, each with its own hardness, never two of a kind in a row.
+	-- Bands: mostly soft and medium; hard units are rare and either thin (barely a rib) or a thick platform (walls,
+	-- plateaus). Core: hard with thinner medium slivers, so the mountains of the core differ too.
+	local function column(kinds, thick)
+		local top, hv, last, acc = {}, {}, 0, 0
+		for u = 1, 80 do
+			local p, kd = r:next(), 1
+			if p > kinds[1][1] then kd = p > kinds[1][1] + kinds[2][1] and 3 or 2 end
+			if kd == last then kd = kd % 3 + 1 end
+			if kinds[kd][1] == 0 then kd = 3 - (kd == 3 and 1 or 0) end
+			local q = r:next()
+			acc = acc + thick(kd, q)
+			top[u], hv[u], last = acc, kinds[kd][2] + (kinds[kd][3] - kinds[kd][2]) * r:next(), kd
+		end
+		return { top = top, hv = hv }
 	end
+	local bands = column(M.KINDS, function(kd, q)
+		if kd == 3 then return q < 0.5 and 0.2 + 0.4 * q or 0.9 + 1.6 * q end
+		return 0.3 + 0.9 * q
+	end)
+	local ct = M.CORE_THICK
+	local coreCol = column(M.CORE_KINDS, function(kd, q)
+		if kd == 2 then return ct[1] + (ct[2] - ct[1]) * q end
+		return ct[3] + (ct[4] - ct[3]) * q
+	end)
 	local faults = {}
 	for i = 1, M.FAULTS do
 		local a = r:next() * math.pi
 		faults[i] = { x = r:next() * w * cell, y = r:next() * h * cell, c = cos(a), s = sin(a), off = (r:next() - 0.5) * 1.2 }
 	end
-	local function hardness(b)
+	local function hardness(c, b)
+		local top, hv = c.top, c.hv
 		local u = 1
 		while u < #top and top[u] < b do u = u + 1 end
 		local K = hv[u]
@@ -95,24 +117,55 @@ function M.build(shape, g, seed, ctx)
 	-- threshold split the core at every pass notch and the bands closed in rings around each piece
 	local uc = {}
 	for k = 1, n do uc[k] = (us[k] - lo) / span end
-	for _ = 1, 3 do grid.blur(uc, w, h, 8, nil, ctx) end
+	for _ = 1, 3 do grid.blur(uc, w, h, M.CREST_R, nil, ctx) end
 	local chi = -math.huge
 	for k = 1, n do if not sea[k] then chi = max(chi, uc[k]) end end
-	local t, seeds = {}, { n = 0, x = {}, y = {}, off = {}, node = {} }
+	local t, seeds, isCrest = {}, { n = 0, x = {}, y = {}, off = {}, node = {} }, {}
 	for k = 1, n do
 		t[k] = (us[k] - lo) / span
 		local i, j = (k - 1) % w, floor((k - 1) / w)
 		local crest = false
 		if uc[k] > M.CREST * chi and i > 0 and i < w - 1 and j > 0 and j < h - 1 then
 			local v = uc[k]
-			-- a maximum across at least one of the four directions through the node
-			crest = (v >= uc[k - 1] and v >= uc[k + 1]) or (v >= uc[k - w] and v >= uc[k + w])
-				or (v >= uc[k - w - 1] and v >= uc[k + w + 1]) or (v >= uc[k - w + 1] and v >= uc[k + w - 1])
+			-- a maximum across the direction in which the surface bends down most (the direction across the ridge);
+			-- any of the four directions also caught the bumps along the crest and drew blobs across it
+			local best, cv = 0, 0
+			for _, d in ipairs({ 1, w, w + 1, w - 1 }) do
+				local c = (uc[k - d] + uc[k + d] - 2 * v) / ((d == 1 or d == w) and 1 or 2)
+				if c < cv then best, cv = d, c end
+			end
+			crest = best > 0 and v >= uc[k - best] and v >= uc[k + best]
 		end
-		if crest then
-			local id = seeds.n + 1
-			seeds.n, seeds.node[id], seeds.off[id] = id, k, M.CORE_W -- negative distance inside the core half-width
-			seeds.x[id], seeds.y[id] = i * cell, j * cell
+		isCrest[k] = crest
+	end
+	-- keep only long crest pieces: a short one (a side summit of the smoothed uplift) drew rings around itself
+	local seen = {}
+	for k0 = 1, n do
+		if isCrest[k0] and not seen[k0] then
+			local piece, stack = {}, { k0 }
+			seen[k0] = true
+			while #stack > 0 do
+				local k = table.remove(stack)
+				piece[#piece + 1] = k
+				local i, j = (k - 1) % w, floor((k - 1) / w)
+				for dj = -1, 1 do
+					for di = -1, 1 do
+						local ii, jj = i + di, j + dj
+						local q = jj * w + ii + 1
+						if ii >= 0 and ii < w and jj >= 0 and jj < h and isCrest[q] and not seen[q] then
+							seen[q] = true
+							stack[#stack + 1] = q
+						end
+					end
+				end
+			end
+			if #piece * cell >= M.CREST_MIN then
+				for _, k in ipairs(piece) do
+					local id = seeds.n + 1
+					seeds.n, seeds.node[id], seeds.off[id] = id, k, M.CORE_W -- negative distance inside the core
+					seeds.x[id], seeds.y[id] = ((k - 1) % w) * cell, floor((k - 1) / w) * cell
+				end
+			end
 		end
 	end
 	local _, dist = grid.nearestSeed(w, h, cell, seeds, nil, ctx)
@@ -125,8 +178,11 @@ function M.build(shape, g, seed, ctx)
 		for _, f in ipairs(faults) do
 			if (x - f.x) * f.s - (y - f.y) * f.c > 0 then b = b + f.off end
 		end
-		local Kb = hardness(max(0, b))
-		Kb = Kb + (M.HARD[3] - Kb) * (1 - smoothstep(-0.1, 0.1, b)) -- the core edge wanders with the bands
+		-- the bands outside the core edge (b > 0), the core's own column inside it (counted from the edge inwards); the
+		-- edge wanders with the bands
+		local Kb = hardness(bands, max(0, b))
+		Kb = Kb + (hardness(coreCol, max(0, -b)) - Kb) * (1 - smoothstep(-0.1, 0.1, b))
+		Kb = Kb + M.WITHIN * noise.fbm(pw, x / M.WITHIN_WL, y / M.WITHIN_WL, 2, 0.5)
 		K[k] = M.HARD[1] + (Kb - M.HARD[1]) * smoothstep(M.FORELAND[1], M.FORELAND[2], tk)
 	end
 
@@ -192,6 +248,12 @@ function M.build(shape, g, seed, ctx)
 	end
 	grid.blur(K, w, h, 1, nil, ctx)
 	for k = 1, n do if sea[k] then K[k] = M.HARD[2] end end
+	-- regionally neutral: pull the mean over a few km towards medium hardness
+	local reg = {}
+	for k = 1, n do reg[k] = K[k] end
+	grid.blur(reg, w, h, M.REGION, nil, ctx)
+	grid.blur(reg, w, h, M.REGION, nil, ctx)
+	for k = 1, n do K[k] = max(0, min(1, K[k] - M.NEUTRAL * (reg[k] - M.HARD[2]))) end
 	return K
 end
 
