@@ -44,3 +44,8 @@ Timing (cloud VM, 1 core): 24 km map about 45 s, 6 km about 8 s.
     python tools/utg_run.py tools/cases/passes_default.json --name geo15 --set tune.geology=1.5
     python tools/geo_view.py tools/out/geo_vergleich.png geo0 geo15 --k geo15
     python tools/geo_view.py tools/out/geo_mitte.png geo0 geo15 --region 9000,9000,8000,8000
+
+## Speed
+
+The runner uses LuaJIT when lupa has it (about 7 x faster; same heights and report as Lua 5.2 on the reference
+maps). `--lua52` runs on Lua 5.2 as the game does: use it for a final check of anything that might depend on it.
