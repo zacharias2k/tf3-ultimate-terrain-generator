@@ -49,3 +49,15 @@ Timing (cloud VM, 1 core): 24 km map about 45 s, 6 km about 8 s.
 
 The runner uses LuaJIT when lupa has it (about 7 x faster; same heights and report as Lua 5.2 on the reference
 maps). `--lua52` runs on Lua 5.2 as the game does: use it for a final check of anything that might depend on it.
+
+## Fast iteration (utg_iter.py)
+
+Runs the pipeline once, keeps it in memory and recomputes only the detail stage (and the scree) inside a window,
+one panel per variant (about 1 s per variant):
+
+    python tools/utg_iter.py tools/cases/passes_default.json --set tune.geology=1.5 \
+        --window 14500,8500,2000,2000 --var "" --var "detail.WALL_H = 200" --stats --out tools/out/iter.png
+
+`--var` is Lua run before the variant (globals `detail`, `gullies`, `settings`); `--reload` reloads detail.lua and
+gullies.lua for every variant. Within ~200 m of the window's edge scree from walls outside the window is missing.
+For a final check without images: `utg_run.py ... --report-only`.

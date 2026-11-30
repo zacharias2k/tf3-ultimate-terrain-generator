@@ -103,7 +103,8 @@ end
 
 -- rough: coarse detail factor 0..1 (landform.lua: hill country and steep ground; 0 on plains and pass floors)
 -- steps: coarse rock-step strength 0..1 (landform.lua, from geology; nil = none)
-function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, steps, K)
+-- win (optional, tools only): { i0, i1, j0, j1 } 4 m nodes; only this window is computed (H holds nothing elsewhere)
+function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, steps, K, win)
 	local R = floor(g.cell / 4 + 0.5)
 	local wc, hcN = g.w, g.h
 	local W0, W1, W2, W3 = {}, {}, {}, {}
@@ -253,7 +254,7 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 	-- wall heights on a 16 m grid (for the talus below the walls; nil without walls)
 	local WH, w16 = nil, floor((Wf - 1) / 4) + 1
 	if tmpS and tmpK then WH = {} end
-	for j = 0, Hf - 1 do
+	for j = win and win[3] or 0, win and win[4] or Hf - 1 do
 		local jc, ph = floor(j / R), j % R
 		local r0 = (jc > 0 and jc - 1 or 0) * Wf + 1
 		local r1 = jc * Wf + 1
@@ -287,7 +288,7 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 			local jt = floor(j / 4)
 			nA, nB, fy16 = wallNoise(jt), wallNoise(jt + 1), (j % 4) / 4
 		end
-		for i = 0, Wf - 1 do
+		for i = win and win[1] or 0, win and win[2] or Wf - 1 do
 			local v = w0 * tmp[r0 + i] + w1 * tmp[r1 + i] + w2 * tmp[r2 + i] + w3 * tmp[r3 + i]
 			if useS and v > stepFrom and stepCell[jcw + col0[i]] then
 				local sv = w0 * tmpS[r0 + i] + w1 * tmpS[r1 + i] + w2 * tmpS[r2 + i] + w3 * tmpS[r3 + i]
@@ -343,7 +344,7 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 		end
 		if ctx then ctx.tick() end
 	end
-	return H, WH and { h = WH, w = w16, hgt = floor((Hf - 1) / 4) + 1 } or nil
+	return H, WH and { h = WH, w = w16, hgt = floor((Hf - 1) / 4) + 1, win = win } or nil
 end
 
 -- Carve the river courses. Points closer than a width-dependent step are skipped (the chord error of the
@@ -427,7 +428,13 @@ function M.talus(H, Wf, Hf, walls, strength, ctx)
 	if not walls or strength <= 0 then return end
 	local WH, w, h = walls.h, walls.w, walls.hgt
 	local n = w * h
-	local function at(i, j) return H[min(Hf - 1, j * 4) * Wf + min(Wf - 1, i * 4) + 1] end
+	local win = walls.win -- (tools: only this window of H exists; reads are clamped into it)
+	local wi0, wi1, wj0, wj1 = 0, Wf - 1, 0, Hf - 1
+	if win then wi0, wi1, wj0, wj1 = win[1], win[2], win[3], win[4] end
+	local function at(i, j)
+		local x, y = min(wi1, max(wi0, i * 4)), min(wj1, max(wj0, j * 4))
+		return H[y * Wf + x + 1]
+	end
 	local T, any = {}, false
 	local ninf = -math.huge
 	for k = 1, n do T[k] = ninf end
@@ -547,7 +554,7 @@ function M.talus(H, Wf, Hf, walls, strength, ctx)
 						local fx = (i - it * 4) / 4
 						local t = (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
 						local k = row + i
-						if t > H[k] then
+						if H[k] and t > H[k] then
 							local o = (oa * (1 - fx) + ob * fx) * (1 - fy) + (oc * (1 - fx) + od * fx) * fy
 							-- thickness grows smoothly towards the cap (no flat-topped aprons)
 							H[k] = H[k] + o * cap * (1 - math.exp(-(t - H[k]) / cap))

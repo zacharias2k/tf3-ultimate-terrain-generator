@@ -186,6 +186,7 @@ def main():
                     help="override a setting, e.g. --set relief=4 --set tune.gullies=1.5")
     ap.add_argument("--view", type=int, default=2048, help="width of the shaded PNG in pixels (0 = full size)")
     ap.add_argument("--no-height", action="store_true", help="skip the 16-bit heightmap PNG")
+    ap.add_argument("--report-only", action="store_true", help="no images: report and timings only (fast final check)")
     ap.add_argument("--lua52", action="store_true",
                     help="run on Lua 5.2 as the game does (slow); default LuaJIT, about 7 x faster, same heights")
     ap.add_argument("--crop", action="append", default=[], metavar="X,Y,W,H",
@@ -239,6 +240,14 @@ def main():
     if not args.no_height:
         Image.fromarray(U.astype(np.uint16)).save(base + "_height.png")
 
+    if args.report_only:
+        with open(base + "_report.txt", "w", encoding="utf-8") as f:
+            f.write(f"{name}: {sizeX / 1000:.2f} x {sizeY / 1000:.2f} km, {w} x {h} nodes\n")
+            f.write(f"settings: {json.dumps(settings)}\n")
+            f.write(f"pipeline: {t_run:.1f} s\n\n")
+            f.write(report + "\n")
+        print(report)
+        return
     rgb = shade(H)
     for n, spec in enumerate(args.crop):
         save_crop(rgb, h, spec, base + ("_crop.png" if len(args.crop) == 1 else f"_crop_{n + 1}.png"))
