@@ -162,7 +162,19 @@ M.TYPES.mountain_passes = {
 		-- along it from the col down both sides), from the foot on the sea side to the foot on the far side
 		s.passes = {}
 		s.corridors = {}
-		for idx, px in ipairs({ cw * r:range(0.22, 0.40), cw * r:range(0.60, 0.80) }) do
+		-- (the two draws are always taken, so the map is unchanged with 2 passes and every later number stays the same;
+		-- another count (Number of passes, tune.passCount: 2 x the slider) spreads the passes evenly over the width,
+		-- each jittered within its share by its own random stream)
+		local pxs = { cw * r:range(0.22, 0.40), cw * r:range(0.60, 0.80) }
+		local count = M.passCount or 2
+		if count ~= 2 then
+			local rp = noise.rng(noise.derive(seed, "passcount"))
+			pxs = {}
+			for i = 1, count do
+				pxs[i] = cw * (0.1 + 0.8 * (i - 1 + 0.25 + 0.5 * rp:next()) / count)
+			end
+		end
+		for idx, px in ipairs(pxs) do
 			local wig = curve(noise.perlin(noise.derive(seed, "pass" .. idx)), 2400, 3)
 			local at = function(Y) return px + 0.05 * cw * wig(Y) end
 			s.passes[idx] = at
@@ -313,7 +325,19 @@ M.TYPES.alpine = {
 		-- to a tenth of the map width), since a 15 km route wandering only +-250 m read as a ruler-straight line.
 		s.passes = {}
 		s.corridors = {}
-		for idx, px in ipairs({ cw * r:range(0.22, 0.40), cw * r:range(0.60, 0.80) }) do
+		-- (the two draws are always taken, so the map is unchanged with 2 passes and every later number stays the same;
+		-- another count (Number of passes, tune.passCount: 2 x the slider) spreads the passes evenly over the width,
+		-- each jittered within its share by its own random stream)
+		local pxs = { cw * r:range(0.22, 0.40), cw * r:range(0.60, 0.80) }
+		local count = M.passCount or 2
+		if count ~= 2 then
+			local rp = noise.rng(noise.derive(seed, "passcount"))
+			pxs = {}
+			for i = 1, count do
+				pxs[i] = cw * (0.1 + 0.8 * (i - 1 + 0.25 + 0.5 * rp:next()) / count)
+			end
+		end
+		for idx, px in ipairs(pxs) do
 			local wig = curve(noise.perlin(noise.derive(seed, "pass" .. idx)), 4000, 3)
 			local at = function(Y) return px + 0.1 * cw * wig(Y) end
 			s.passes[idx] = at
@@ -1938,6 +1962,7 @@ function M.build(typeName, g, seed, ctx, tune, side, sea)
 	-- the ragged shore (Alpine's pass feet); the other types ignore it. Sea Strait also gets its variant (diagonal or
 	-- not) and the coarse cell (its narrows stay at least 5 cells wide); the other types ignore both.
 	local ragScale = noSea and 0 or (tune and tune.coast or 1)
+	M.passCount = max(1, floor(2 * ((tune and tune.passCount) or 1) + 0.5)) -- (read by mountain_passes setup)
 	local s = T.setup(cw, ch, r, seed, ragScale, variant, cell)
 	local ph = (tune and tune.passHeight) or 1
 	s.passNotch, s.passNotchB = 0.6 * max(0, 1 - 0.5 * ph), 0.7 * max(0.2, 1 - 0.35 * ph)
