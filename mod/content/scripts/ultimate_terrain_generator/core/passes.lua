@@ -27,6 +27,7 @@ M.TARGET = { 0.025, 0.0325, 0.04, 0.05, 0.06 } -- target grade per Relief (Gentl
 -- The floor is graded with a margin: on the final 4 m map the floor has about +-0.5 m of roughness
 -- (interpolation, streams crossing it), which measured 15-20 % steeper over 100 m (seeds 1-4, every Relief).
 M.MARGIN = 0.85
+M.HOLD = 5 -- metres above the water: the raised floor (Pass height) comes down to ground this low
 
 -- Axis (x, y in local metres) resampled every `step` metres, with terrain heights h and the graded floor z <= h.
 -- Water on the axis (a lake, a river) counts as bridged at `low` metres, so the floor does not dive into it.
@@ -35,12 +36,13 @@ M.MARGIN = 0.85
 -- below a floor graded on the axis, and the floor ran on its rim (steepest 100 m up to 4.5 % on the final map; Alpine
 -- and Mountain Range, 16 km, 2026-10-11). Every pass since 2026-10-13 (owner, run 9, REVIEW B9: Mountain Range at Gentle
 -- and Mountainous too; before, an opt-in per map type, Alpine, and the curved middle steps).
-function M.profile(H, g, axis, G, step, low, window)
+function M.profile(H, g, axis, G, step, low, window, raise)
 	local x, y = grid.resample(axis.x, axis.y, step)
 	local n = #x
-	local hs, z, ds = {}, {}, { 0 }
+	local hs, z, ds, hsHigh = {}, {}, { 0 }, {}
 	for q = 1, n do
 		local v = grid.sample(H, g.w, g.h, g.cell, x[q], y[q])
+		local vh = v
 		local a, b = max(1, q - 1), min(n, q + 1)
 		local dx, dy = x[b] - x[a], y[b] - y[a]
 		local len = sqrt(dx * dx + dy * dy)
@@ -49,8 +51,12 @@ function M.profile(H, g, axis, G, step, low, window)
 			for _, f in ipairs({ -1, -0.5, 0.5, 1 }) do
 				v = min(v, grid.sample(H, g.w, g.h, g.cell, x[q] + nx * f * window, y[q] + ny * f * window))
 			end
+			for _, f in ipairs({ -6, -4, 4, 6 }) do
+				vh = max(vh, grid.sample(H, g.w, g.h, g.cell, x[q] + nx * f * window, y[q] + ny * f * window))
+			end
 		end
 		hs[q] = max(low, v)
+		hsHigh[q] = vh
 		z[q] = hs[q]
 		if q > 1 then
 			local dx, dy = x[q] - x[q - 1], y[q] - y[q - 1]
@@ -59,17 +65,38 @@ function M.profile(H, g, axis, G, step, low, window)
 	end
 	for q = 2, n do z[q] = min(z[q], z[q - 1] + G * ds[q]) end
 	for q = n - 1, 1, -1 do z[q] = min(z[q], z[q + 1] + G * ds[q + 1]) end
+	-- Pass height (raise > 0): the floor is lifted towards the highest col the grade allows from both feet (the
+	-- ramp min(z1 + G s, zn + G (L - s))), capped at the range's height beside the axis: the cols lie higher and the
+	-- climb is longer, at the same grade. landform.lua fills the floor up where it lies above the ground.
+	if raise and raise > 0 then
+		-- held points: both feet and every point where the axis meets water (a river or lake it crosses: the floor
+		-- must come down to it at the grade, or the river carved later cuts a trench through the raised floor)
+		local up = {}
+		for q = 1, n do
+			local held = q == 1 or q == n or hs[q] <= low + M.HOLD -- (water and its floodplain: meanders cross there)
+			up[q] = held and z[q] or math.huge
+		end
+		for q = 2, n do up[q] = min(up[q], up[q - 1] + G * ds[q]) end
+		for q = n - 1, 1, -1 do up[q] = min(up[q], up[q + 1] + G * ds[q + 1]) end
+		for q = 1, n do
+			local cap = max(z[q], hsHigh[q] - 15)
+			z[q] = z[q] + raise * max(0, min(up[q], cap) - z[q])
+		end
+		-- graded again: the blend steps where the cap or the held points change
+		for q = 2, n do z[q] = min(z[q], z[q - 1] + G * ds[q]) end
+		for q = n - 1, 1, -1 do z[q] = min(z[q], z[q + 1] + G * ds[q + 1]) end
+	end
 	local length = 0
 	for q = 2, n do length = length + ds[q] end
 	return { x = x, y = y, h = hs, z = z, grade = G, length = length }
 end
 
 -- Profiles of all corridors of a shape (window: the floor's half-width, see M.profile).
-function M.build(H, g, corridors, relief, low, window)
+function M.build(H, g, corridors, relief, low, window, raise)
 	local out = {}
 	for _, axis in ipairs(corridors or {}) do
 		if #axis.x > 1 then
-			local p = M.profile(H, g, axis, M.TARGET[relief] * M.MARGIN, max(8, g.cell * 0.5), low, window)
+			local p = M.profile(H, g, axis, M.TARGET[relief] * M.MARGIN, max(8, g.cell * 0.5), low, window, raise)
 			p.target = M.TARGET[relief]
 			out[#out + 1] = p
 		end

@@ -102,6 +102,7 @@ M.PEAK_FROM = 0.8   -- ... from this height percentile of the land
 M.PEAK_FULL = 0.97  -- ... full from this one
 M.LIFT = 0.7       -- raised ground (plateaus) at lift 1, as a share of the Relief target height
 M.PASS_FLOOR = 140 -- metres: flat floor of a pass corridor (room for a road and a double track)
+M.PASS_RAISE = 0.5  -- Pass height at 100 %: share of the way from the lowest graded floor to the highest col (passes.lua)
 M.PASS_CALM = 120  -- metres beyond the pass floor over which the fine detail returns
 -- Hill country ("game scale", run 5): the drainage model alone gives smooth slopes kilometres long, which read as
 -- "real-life true" but empty at the game's scale. Vanilla Temperate gets its look from a patchwork of flat plains
@@ -967,7 +968,8 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 	--     lowers low ground beside a pass axis more than the axis (Mountain Range seed 3: 4.5 / 5.0 / 6.5 % on the
 	--     3.25 / 4 / 5 % passes); every pass at every step since 2026-10-13 (owner, run 9, REVIEW B9: Mountain Range at
 	--     Gentle and Mountainous ran 5-8 % over target on average, single passes up to a third).
-	local corridors = passes.build(H, g, shape.corridors, relief, M.BEACH, M.PASS_FLOOR * 0.5)
+	local passRaise = M.PASS_RAISE * (tune.passHeight or 1)
+	local corridors = passes.build(H, g, shape.corridors, relief, M.BEACH, M.PASS_FLOOR * 0.5, passRaise)
 	local calm -- pass-floor factor per node (0 on the floor, 1 away from it), only where passes exist
 	if #corridors > 0 then
 		-- seeds on the axis; each node takes the floor height of its nearest axis point (plain distance, as for the
@@ -1005,6 +1007,9 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 				if t < H[k] then
 					H[k] = t
 					if c >= 0.3 then lowered[k] = true end
+				elseif passRaise > 0 and beyond < M.PASS_CALM then
+					-- a raised floor (Pass height) is filled up, blending into the ground over the calm band
+					H[k] = H[k] + (t - H[k]) * (1 - calm[k])
 				end
 			end
 		end
