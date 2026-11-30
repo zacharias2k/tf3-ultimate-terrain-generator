@@ -94,6 +94,7 @@ M.GLACIER_DEPTH = 110  -- metres: ice depth above the trough floor for 1 km^2 ne
 M.GLACIER_DMAX = 220   -- metres: deepest ice
 M.GLACIER_REACH = 4    -- the ice reaches this many depths sideways beyond the floor
 M.GLACIER_U = 2.5      -- U shape within the ice: height share u becomes u^GLACIER_U
+M.GLACIER_FLOOR_ROUGH = 0.5 -- surface detail on trough floors (share of the hill country's)
 M.GLACIER_RELAX = 4    -- smoothing passes of the trough floor and wall position
 M.GLACIER_MIN = 0.6e6 -- m^2: net accumulation area a channel needs to count as a glacier
 M.LIFT = 0.7       -- raised ground (plateaus) at lift 1, as a share of the Relief target height
