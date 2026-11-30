@@ -48,7 +48,7 @@ return function(cap, code, win, reload)
     local P = "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/"
     if reload then
         package.loaded = package.loaded or {}
-        for _, n in ipairs({ "gullies.lua", "detail.lua" }) do _G.__utg_cache_drop(P .. n) end
+        for _, n in ipairs({ "gullies.lua", "detail.lua", "rockerosion.lua" }) do _G.__utg_cache_drop(P .. n) end
     end
     local detail = require(P .. "detail.lua")
     local gullies = require(P .. "gullies.lua")
@@ -56,19 +56,26 @@ return function(cap, code, win, reload)
     -- a fresh copy of the settings so a variant's tune changes do not leak into the next one
     local s = {}
     for k, v in pairs(a[6]) do s[k] = v end
+    -- the run's tune as captured once (a variant must never change it for the next one)
+    if not _G.__utg_tune0 then
+        _G.__utg_tune0 = {}
+        for k, v in pairs(a[6].tune or {}) do _G.__utg_tune0[k] = v end
+    end
     local t = {}
-    for k, v in pairs(a[6].tune or {}) do t[k] = v end
+    for k, v in pairs(_G.__utg_tune0) do t[k] = v end
     s.tune = t
     -- each variant starts from the constants as loaded
     _G.__utg_saved = _G.__utg_saved or {}
-    for _, m in ipairs({ detail, gullies }) do
+    for _, m in ipairs({ detail, gullies, require(P .. "rockerosion.lua") }) do
         local sv = _G.__utg_saved[m]
         if sv then for k, v in pairs(sv) do m[k] = v end
         else sv = {}; for k, v in pairs(m) do if type(v) ~= "function" then sv[k] = v end end; _G.__utg_saved[m] = sv end
     end
     if code ~= "" then
-        local f = assert(load(code, "variant", "t", setmetatable({ detail = detail, gullies = gullies, settings = s },
-            { __index = _G })))
+        local env = setmetatable({ detail = detail, gullies = gullies, rockerosion = require(P .. "rockerosion.lua"),
+            settings = s }, { __index = _G })
+        local f = assert(load(code, "variant", "t", env))
+        if setfenv then setfenv(f, env) end -- LuaJIT's load ignores the env argument
         f()
     end
     -- all of the run's arguments, with the variant's settings, no frame budget and the window
@@ -76,6 +83,8 @@ return function(cap, code, win, reload)
     for k = 1, math.max(a.n or 0, 14) do args[k] = a[k] end
     args[6], args[9], args[13] = s, nil, win
     local H, walls = detail.upsample(unpack(args, 1, math.max(a.n or 0, 14)))
+    local rocker = (function() local ok, m = pcall(require, P .. "rockerosion.lua"); return ok and m or nil end)()
+    if rocker and a[14] then rocker.run(H, a[3], a[4], a[14], a[12], a[2], s, a[8], nil, win) end
     detail.talus(H, a[3], a[4], walls, (s.tune and s.tune.talus) or 1, nil)
     -- window as a flat list, row by row (south first)
     local out, n = {}, 0

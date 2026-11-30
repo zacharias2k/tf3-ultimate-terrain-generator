@@ -38,6 +38,7 @@ local rivers = require(P .. "rivers.lua")
 local landform = require(P .. "landform.lua")
 local detail = require(P .. "detail.lua")
 local geology = require(P .. "geology.lua")
+local rockerosion = require(P .. "rockerosion.lua")
 local report = require(P .. "report.lua")
 
 local M = {}
@@ -72,8 +73,9 @@ M.TUNE = {
 	{ key = "gullies", max = 2 },    -- erosion: spurs and gullies down the slopes (gullies.K1, K2)
 	{ key = "geology", max = 2 },    -- rock hardness: bands and inclusions (geology.lua; PROTOTYPE M3a)
 	{ key = "foreland", max = 3 },   -- foreland ramp towards the range (landform 2c, preset.foreland)
-	{ key = "rockSteps", max = 2 },
-	{ key = "talus", max = 2 },      -- talus cones below the rock walls (detail.talus)  -- rock walls and ledges in hard rock (detail.lua, needs geology)
+	{ key = "rockSteps", max = 2 },  -- rock walls and ledges in hard rock (detail.lua, needs geology)
+	{ key = "talus", max = 2 },      -- talus cones below the rock walls (detail.talus)
+	{ key = "rockErosion", max = 2 }, -- water and rockfall on steep rock (rockerosion.lua)
 	{ key = "glacier", max = 2 },    -- ice-age glaciers: troughs, cirques, ridges (landform 3d, preset.glacier)
 	{ key = "coast", max = 2 },      -- coast roughness (shapes.COAST_RAG)
 	{ key = "rivers", max = 2 },     -- number of rivers (divides the drained area a river needs)
@@ -162,6 +164,7 @@ function M.run(settings, map, hooks)
 	stage("landform")
 
 	local H, walls = detail.upsample(lf.h, g, Wf, Hf, lf.kind, s, shape.preset, s.seed, ctx, lf.rough, lf.steps, lf.K, nil, lf.strata, lf.strataSl, shape.phi)
+	if lf.strata then rockerosion.run(H, Wf, Hf, lf.strata, shape.K, g, s, s.seed, ctx) end
 	detail.talus(H, Wf, Hf, walls, s.tune.talus, ctx)
 	stage("detail")
 	detail.carve(H, Wf, Hf, paths, ctx)

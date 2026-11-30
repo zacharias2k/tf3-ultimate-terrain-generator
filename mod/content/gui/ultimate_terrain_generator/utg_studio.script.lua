@@ -358,6 +358,7 @@ local TUNE_LABELS = {
 	glacier = "Glaciers",
 	rockSteps = "Rock walls",
 	talus = "Scree",
+	rockErosion = "Rock erosion",
 }
 -- What each slider does on the map, in plain words for players new to terrain generation (owner 2026-10-13, REVIEW B2:
 -- "'Hill Country' and 'Hill Height' need at least a tooltip explaining what they do"). Each text follows the core's
@@ -382,6 +383,7 @@ local TUNE_TIPS = {
 	meander = "How much the rivers wind. 0 % gives almost straight rivers that follow the valley's gentle curve, easy to run a railway beside; raise it for wide, looping bends.",
 	foreland = "How much the land between the rivers rises towards the mountains, so the foothills climb steadily from the coast and the map edges up to the range. The rivers stay low and cut valleys into it. 0 % keeps the foreland low and flat; raise it for higher foothills and taller mountains. Mountain Range with Passes only.",
 	geology = "Hard and soft rock in bands along the mountains. Hard rock stands as steep ribs, peaks and massifs; soft rock is worn down into wide, gentle valleys; the passes cross weaker rock. 0 % gives uniform rock (the map as before); raise it for a stronger contrast between ridges and valleys. Prototype.",
+	rockErosion = "Water and rockfall wearing the steep rock: gathering water cuts a few couloirs that branch upwards, leaving ribs and pillars between them. Needs Rock layers. 0 % keeps the rock as shaped; raise it for deeper, more numerous couloirs. Adds generation time. Prototype.",
 	talus = "Slopes of fallen rock piled up at the foot of the rock walls, at the steep angle loose stones settle at. They soften the bottom of the walls into aprons. Needs Rock walls. 0 % gives bare walls down to the ground; raise it for scree reaching higher up the walls. Prototype.",
 	rockSteps = "Steep rock walls where a hard rock layer lies above softer rock on a mountainside, tens of metres high, running along the layer and breaking off; gullies cut through them. Needs Rock layers above 0 %. 0 % gives no walls; raise it for more and higher walls. Pass floors stay free. Prototype.",
 	glacier = "Ice-age glaciers in the high mountains: they widened the upper valleys into broad troughs with flat, smooth floors and steep walls, and left sharp ridges between them. Only removes rock, never adds; the rivers and passes stay as they are. 0 % gives the valleys as rivers alone carve them; raise it for wider troughs. Mountain Range with Passes only.",
