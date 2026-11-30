@@ -79,6 +79,7 @@ M.TUNE = {
 	{ key = "glacier", max = 2 },    -- ice-age glaciers: troughs, cirques, ridges (landform 3d, preset.glacier)
 	{ key = "passHeight", max = 2 }, -- how high the pass cols lie (shapes mountain_passes notch; 0 = r4)
 	{ key = "passCount", max = 2.5 }, -- number of passes: 2 x this (shapes mountain_passes; 100 % = 2, as r4)
+	{ key = "peaks", max = 2 },      -- sharper summits and crests (landform step 9; 0 = r4)
 	{ key = "coast", max = 2 },      -- coast roughness (shapes.COAST_RAG)
 	{ key = "rivers", max = 2 },     -- number of rivers (divides the drained area a river needs)
 	{ key = "lakes", max = 3 },      -- number of lakes (landform.LAKES_PER_WATER)
