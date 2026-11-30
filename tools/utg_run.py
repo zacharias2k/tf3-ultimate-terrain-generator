@@ -148,15 +148,25 @@ def shade(H, cell=4.0, snow=330.0):
 
 
 def save_crop(rgb, h, spec, path, cell=4.0, min_px=1024):
-    """Square crop of the north-up shaded image; X/Y/SIZE in metres, Y counted from the south edge."""
-    x, y, size = (float(v) for v in spec.split(","))
-    half = int(round(size / cell / 2))
-    col, row = int(round(x / cell)), (h - 1) - int(round(y / cell))
-    c0, r0 = max(0, col - half), max(0, row - half)
-    crop = rgb[r0:row + half, c0:col + half]
+    """Crop X,Y,W,H of the north-up shaded image, in metres: (X, Y) is the rectangle's south-west corner, measured
+    from the map's south-west corner (X east, Y north, as in the game); W, H its width and height. Parts outside the
+    map are cut off."""
+    try:
+        x0, y0, cw, ch = (float(t) for t in spec.split(","))
+    except ValueError:
+        raise SystemExit(f"--crop {spec}: expected four numbers X,Y,W,H (metres)")
+    if cw <= 0 or ch <= 0:
+        raise SystemExit(f"--crop {spec}: W and H must be greater than 0")
+    W = rgb.shape[1]
+    c0, c1 = max(0, int(round(x0 / cell))), min(W, int(round((x0 + cw) / cell)))
+    # image rows count from the north edge: the rectangle's north edge is the top row
+    r0, r1 = max(0, (h - 1) - int(round((y0 + ch) / cell))), min(h, (h - 1) - int(round(y0 / cell)))
+    if c1 <= c0 or r1 <= r0:
+        raise SystemExit(f"--crop {spec}: outside the map ({W * cell:.0f} x {h * cell:.0f} m)")
+    crop = rgb[r0:r1, c0:c1]
     img = Image.fromarray(crop)
-    if 0 < img.width < min_px:  # small crops: enlarge (whole factor, sharp pixels) so 4 m texels stay visible
-        k = -(-min_px // img.width)
+    if max(img.size) < min_px:  # small crops: enlarge (whole factor, sharp pixels) so 4 m texels stay visible
+        k = -(-min_px // max(img.size))
         img = img.resize((img.width * k, img.height * k), Image.NEAREST)
     img.save(path)
     print(f"  crop {spec} m -> {os.path.basename(path)} ({crop.shape[1]} x {crop.shape[0]} nodes)")
@@ -172,9 +182,9 @@ def main():
                     help="override a setting, e.g. --set relief=4 --set tune.gullies=1.5")
     ap.add_argument("--view", type=int, default=2048, help="width of the shaded PNG in pixels (0 = full size)")
     ap.add_argument("--no-height", action="store_true", help="skip the 16-bit heightmap PNG")
-    ap.add_argument("--crop", action="append", default=[], metavar="X,Y,SIZE",
-                    help="also write <name>_crop[_N].png: a square of SIZE metres centred on X (east) / Y (north) "
-                         "metres from the south-west corner, at full 4 m resolution (repeatable)")
+    ap.add_argument("--crop", action="append", default=[], metavar="X,Y,W,H",
+                    help="also write <name>_crop[_N].png at full 4 m resolution: a W x H metre rectangle whose "
+                         "south-west corner is (X, Y) metres from the map's south-west corner (repeatable)")
     args = ap.parse_args()
 
     with open(args.case, encoding="utf-8") as f:
