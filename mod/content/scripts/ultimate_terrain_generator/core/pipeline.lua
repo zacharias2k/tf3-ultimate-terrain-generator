@@ -69,7 +69,7 @@ M.TUNE = {
 	{ key = "hills", max = 2 },      -- share of the land that is hill country (landform.HILL_COVER)
 	{ key = "hillHeight", max = 2 }, -- height of the hills (landform.HILL_AMP)
 	{ key = "detail", max = 2 },     -- surface detail on hills and slopes (detail.DETAIL_AMP)
-	{ key = "gullies", max = 2 },
+	{ key = "gullies", max = 2 },    -- erosion: spurs and gullies down the slopes (gullies.K1, K2)
 	{ key = "geology", max = 2 },    -- rock hardness: bands and inclusions (geology.lua; PROTOTYPE M3a)
 	{ key = "foreland", max = 3 },   -- foreland ramp towards the range (landform 2c, preset.foreland)
 	{ key = "coast", max = 2 },      -- coast roughness (shapes.COAST_RAG)
