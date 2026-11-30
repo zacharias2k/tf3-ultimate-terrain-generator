@@ -141,7 +141,9 @@ function M.run(settings, map, hooks)
 	end
 
 	local shape = shapes.build(s.mapType, g, s.seed, ctx, s.tune, s.side, s.sea)
-	if s.tune.geology > 0 then
+	-- (geology and everything built on it: walls, scree, strata, rock erosion; only map types that opt in with
+	-- preset.geology: tested on Mountain Range with Passes only, other types still got puddles, 2026-11-30)
+	if s.tune.geology > 0 and shape.preset.geology then
 		shape.K, shape.phi = geology.build(shape, g, s.seed, ctx)
 		shape.geo = s.tune.geology
 	end
