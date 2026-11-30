@@ -18,15 +18,18 @@ HOW
 ]]
 
 local grid = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/grid.lua"
+local noise = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/noise.lua"
 
 local M = {}
 
-local sqrt, max, min = math.sqrt, math.max, math.min
+local sqrt, max, min, floor = math.sqrt, math.max, math.min, math.floor
 
 M.TARGET = { 0.025, 0.0325, 0.04, 0.05, 0.06 } -- target grade per Relief (Gentle .. Mountainous), checked by report.lua
 -- The floor is graded with a margin: on the final 4 m map the floor has about +-0.5 m of roughness
 -- (interpolation, streams crossing it), which measured 15-20 % steeper over 100 m (seeds 1-4, every Relief).
 M.MARGIN = 0.85
+M.VARY = 0.8 -- Pass height: grade varies along the pass by up to +-80 % (0.4 .. 1.6 x the target)
+M.VARY_WL = 900 -- metres
 M.HOLD = 5 -- metres above the water: the raised floor (Pass height) comes down to ground this low
 
 -- Axis (x, y in local metres) resampled every `step` metres, with terrain heights h and the graded floor z <= h.
@@ -36,7 +39,7 @@ M.HOLD = 5 -- metres above the water: the raised floor (Pass height) comes down 
 -- below a floor graded on the axis, and the floor ran on its rim (steepest 100 m up to 4.5 % on the final map; Alpine
 -- and Mountain Range, 16 km, 2026-10-11). Every pass since 2026-10-13 (owner, run 9, REVIEW B9: Mountain Range at Gentle
 -- and Mountainous too; before, an opt-in per map type, Alpine, and the curved middle steps).
-function M.profile(H, g, axis, G, step, low, window, raise)
+function M.profile(H, g, axis, G, step, low, window, raise, seedV)
 	local x, y = grid.resample(axis.x, axis.y, step)
 	local n = #x
 	local hs, z, ds, hsHigh = {}, {}, { 0 }, {}
@@ -69,6 +72,14 @@ function M.profile(H, g, axis, G, step, low, window, raise)
 	-- ramp min(z1 + G s, zn + G (L - s))), capped at the range's height beside the axis: the cols lie higher and the
 	-- climb is longer, at the same grade. landform.lua fills the floor up where it lies above the ground.
 	if raise and raise > 0 then
+		-- a real pass road is not one even ramp: flat stretches, steeper steps, and a steep last climb to the col.
+		-- The raised floor's grade varies along the axis (VARY over ~VARY_WL, between 0.4 and 1.6 x G).
+		local Gv, sAcc = {}, 0
+		local vn = noise.perlin(noise.derive(seedV or 1, "passgrade" .. floor(x[1])))
+		for q = 1, n do
+			sAcc = sAcc + ds[q]
+			Gv[q] = G * max(0.4, min(1.6, 1 + M.VARY * vn(sAcc / M.VARY_WL, 0.37)))
+		end
 		-- held points: both feet and every point where the axis meets water (a river or lake it crosses: the floor
 		-- must come down to it at the grade, or the river carved later cuts a trench through the raised floor)
 		local up = {}
@@ -76,15 +87,15 @@ function M.profile(H, g, axis, G, step, low, window, raise)
 			local held = q == 1 or q == n or hs[q] <= low + M.HOLD -- (water and its floodplain: meanders cross there)
 			up[q] = held and z[q] or math.huge
 		end
-		for q = 2, n do up[q] = min(up[q], up[q - 1] + G * ds[q]) end
-		for q = n - 1, 1, -1 do up[q] = min(up[q], up[q + 1] + G * ds[q + 1]) end
+		for q = 2, n do up[q] = min(up[q], up[q - 1] + Gv[q] * ds[q]) end
+		for q = n - 1, 1, -1 do up[q] = min(up[q], up[q + 1] + Gv[q + 1] * ds[q + 1]) end
 		for q = 1, n do
 			local cap = max(z[q], hsHigh[q] - 15)
 			z[q] = z[q] + raise * max(0, min(up[q], cap) - z[q])
 		end
 		-- graded again: the blend steps where the cap or the held points change
-		for q = 2, n do z[q] = min(z[q], z[q - 1] + G * ds[q]) end
-		for q = n - 1, 1, -1 do z[q] = min(z[q], z[q + 1] + G * ds[q + 1]) end
+		for q = 2, n do z[q] = min(z[q], z[q - 1] + Gv[q] * ds[q]) end
+		for q = n - 1, 1, -1 do z[q] = min(z[q], z[q + 1] + Gv[q + 1] * ds[q + 1]) end
 	end
 	local length = 0
 	for q = 2, n do length = length + ds[q] end
@@ -92,11 +103,11 @@ function M.profile(H, g, axis, G, step, low, window, raise)
 end
 
 -- Profiles of all corridors of a shape (window: the floor's half-width, see M.profile).
-function M.build(H, g, corridors, relief, low, window, raise)
+function M.build(H, g, corridors, relief, low, window, raise, seedV)
 	local out = {}
 	for _, axis in ipairs(corridors or {}) do
 		if #axis.x > 1 then
-			local p = M.profile(H, g, axis, M.TARGET[relief] * M.MARGIN, max(8, g.cell * 0.5), low, window, raise)
+			local p = M.profile(H, g, axis, M.TARGET[relief] * M.MARGIN, max(8, g.cell * 0.5), low, window, raise, seedV)
 			p.target = M.TARGET[relief]
 			out[#out + 1] = p
 		end
