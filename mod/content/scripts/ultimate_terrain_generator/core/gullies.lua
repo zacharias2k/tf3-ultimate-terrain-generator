@@ -45,8 +45,12 @@ M.LAMBDA2 = 115   -- metres: side gullies on the spurs
 M.K1 = 0.11       -- depth of the main gullies per (slope x wavelength): slope 0.4 -> 13 m
 M.K2 = 0.065      -- depth of the side gullies per (slope x wavelength)
 M.BEND = 1.0      -- how strongly side gullies follow the main spurs' flanks
-M.JITTER = 0.25   -- lattice jitter (cells): breaks the lattice regularity
-M.RADIUS2 = 1.44  -- squared reach of one cell's stripes (cells)
+M.JITTER = 0.35   -- lattice jitter (cells): breaks the lattice regularity
+M.RADIUS2 = (1.5 - M.JITTER) ^ 2 -- squared reach (cells); larger would need cells outside the 3 x 3 searched
+M.VARY = 0.6      -- depth varies by up to +-60 % over areas of ~VARY_WL, so not every slope is cut alike
+M.VARY_WL = 1800  -- metres
+M.WARP = 0.5      -- bends the gullies: the pattern is shifted by up to WARP x LAMBDA1 over ~WARP_WL
+M.WARP_WL = 700   -- metres
 M.LATTICE = 256   -- random-table period (cells): 77 km at LAMBDA1, never visible
 
 -- Per-seed lattice tables: jitter x, y and phase per cell
@@ -143,6 +147,15 @@ function M.new(hc, rough, g, settings, seed, Wf, Hf, ctx)
 		end
 		roughRow[j] = any
 	end
+	-- per coarse node: depth factor (1 +- VARY, never 0: changes how deep, never where) and pattern shift
+	local DM, WX, WY, pf = {}, {}, {}, noise.perlin(noise.derive(seed, "gullydepth"))
+	for k = 1, wc * hcN do
+		if ctx and k % 4096 == 0 then ctx.tick() end
+		local i, j = (k - 1) % wc, floor((k - 1) / wc)
+		DM[k] = 1 + M.VARY * max(-1, min(1, 1.6 * noise.fbm(pf, i * cell / M.VARY_WL, j * cell / M.VARY_WL, 2, 0.5)))
+		local u, v, a = i * cell / M.WARP_WL, j * cell / M.WARP_WL, M.WARP * M.LAMBDA1
+		WX[k], WY[k] = a * pf(u + 91.7, v), a * pf(u, v - 53.3)
+	end
 	local jx, jy, ph = lattice(seed, ctx)
 	local T = M.T
 	local RT = floor(T / 4 + 0.5)
@@ -175,24 +188,27 @@ function M.new(hc, rough, g, settings, seed, Wf, Hf, ctx)
 			local r = w00 * rough[a] + w10 * rough[b] + w01 * rough[c] + w11 * rough[d]
 			local val = 0
 			if r > 0.01 then
+				local m = w00 * DM[a] + w10 * DM[b] + w01 * DM[c] + w11 * DM[d]
+				local xw = x + w00 * WX[a] + w10 * WX[b] + w01 * WX[c] + w11 * WX[d]
+				local yw = y + w00 * WY[a] + w10 * WY[b] + w01 * WY[c] + w11 * WY[d]
 				local gx = w00 * GX[a] + w10 * GX[b] + w01 * GX[c] + w11 * GX[d]
 				local gy = w00 * GY[a] + w10 * GY[b] + w01 * GY[c] + w11 * GY[d]
 				local sl = sqrt(gx * gx + gy * gy)
 				if sl > 1e-4 then
 					-- main spurs: crests along the downhill direction
 					local qx, qy = gy / sl, -gx / sl
-					local v1, dv1 = gabor(x / l1, y / l1, qx, qy, jx, jy, ph)
-					local a1 = k1 * sl * l1 * r
+					local v1, dv1 = gabor(xw / l1, yw / l1, qx, qy, jx, jy, ph)
+					local a1 = k1 * sl * l1 * r * m
 					-- side gullies follow the slope of land + main spurs
 					local tx2, ty2 = gx + bend * a1 * dv1 * c1 * qx, gy + bend * a1 * dv1 * c1 * qy
 					local st = sqrt(tx2 * tx2 + ty2 * ty2)
 					local v2 = 0
 					if st > 1e-4 then
-						v2 = gaborValue(x / l2 + s2, y / l2 - s2, ty2 / st, -tx2 / st, jx, jy, ph)
+						v2 = gaborValue(xw / l2 + s2, yw / l2 - s2, ty2 / st, -tx2 / st, jx, jy, ph)
 					end
 					-- side gullies only on the flanks of the main ones: in their floor (and on their crest) the side
 					-- gullies of both flanks meet at opposite angles and drew a row of pits and bumps (2026-11-30)
-					val = a1 * v1 + k2 * min(st, 1) * l2 * r * v2 * max(0, 1 - v1 * v1) ^ 2
+					val = a1 * v1 + k2 * min(st, 1) * l2 * r * m * v2 * max(0, 1 - v1 * v1) ^ 2
 				end
 			end
 			out[it + 1] = val
