@@ -475,6 +475,7 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 	--     channel, so no hollow is made (no puddles); lakes, river valleys and passes are built after this.
 	local ice -- per node 0..1: how much a glacier shaped it (for later steps)
 	local glacier = (preset.glacier or 0) * (tune.glacier or 1)
+	if ctx and ctx.note and glacier > 0 then ctx.note("Grinding out the glacier troughs") end
 	if glacier > 0 then
 		local hmin, hmax = math.huge, -math.huge
 		for k = 1, n do
@@ -969,6 +970,7 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 	--     lowers low ground beside a pass axis more than the axis (Mountain Range seed 3: 4.5 / 5.0 / 6.5 % on the
 	--     3.25 / 4 / 5 % passes); every pass at every step since 2026-10-13 (owner, run 9, REVIEW B9: Mountain Range at
 	--     Gentle and Mountainous ran 5-8 % over target on average, single passes up to a third).
+	if ctx and ctx.note and shape.corridors and #shape.corridors > 0 then ctx.note("Grading the passes") end
 	local passRaise = (tune.passHeight or 1) -- (passes.lua: 0 = graded railway floor as r4, 1 = natural pass)
 	local passSide = 1 + M.PASS_SIDE * (tune.passHeight or 1)
 	-- Pass valleys: each route follows the drainage of the heights so far (river valleys, massifs) from its col down
@@ -1143,6 +1145,7 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 	--    surroundings (the heights minus a ~0.5 km blur, positive part only) is raised by PEAK_K x that: summits and
 	--    crests stand out, valleys and hollows are untouched (it only raises convex ground: no puddles).
 	local peaks = M.PEAK_K * (tune.peaks or 1)
+	if ctx and ctx.note and peaks > 0 then ctx.note("Sharpening the peaks") end
 	if peaks > 0 then
 		local B = {}
 		for k = 1, n do B[k] = H[k] end

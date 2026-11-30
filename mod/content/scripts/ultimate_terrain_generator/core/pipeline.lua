@@ -64,28 +64,28 @@ M.MIN_RIVER = 1500              -- m: shorter leaf rivers are dropped (a map typ
 M.MAX_COARSE = 300000           -- coarse nodes: the cell is the smallest of 16, 32, 64 m within this
 M.PIT_DEPTH = 0.5               -- organisation-field units: shallower pits are not lake sites
 -- Advanced settings (run 5: the owner asked for more control than presets): multipliers on the designed values,
--- 1 = as designed, clamped to 0 .. max. Order = Studio order.
+-- 1 = as designed, clamped to 0 .. max. Order = Studio order; group = the Studio's heading above it.
 M.TUNE = {
-	{ key = "height", max = 2 },     -- overall height: the Relief target (landform.RELIEF_P99), hills included
-	{ key = "hills", max = 2 },      -- share of the land that is hill country (landform.HILL_COVER)
-	{ key = "hillHeight", max = 2 }, -- height of the hills (landform.HILL_AMP)
-	{ key = "detail", max = 2 },     -- surface detail on hills and slopes (detail.DETAIL_AMP)
-	{ key = "gullies", max = 2 },    -- erosion: spurs and gullies down the slopes (gullies.K1, K2)
-	{ key = "geology", max = 2 },    -- rock hardness: bands and inclusions (geology.lua; PROTOTYPE M3a)
-	{ key = "foreland", max = 3 },   -- foreland ramp towards the range (landform 2c, preset.foreland)
-	{ key = "rockSteps", max = 2 },  -- rock walls and ledges in hard rock (detail.lua, needs geology)
-	{ key = "talus", max = 2 },      -- talus cones below the rock walls (detail.talus)
-	{ key = "rockErosion", max = 2 }, -- water and rockfall on steep rock (rockerosion.lua)
-	{ key = "glacier", max = 2 },    -- ice-age glaciers: troughs, cirques, ridges (landform 3d, preset.glacier)
-	{ key = "passHeight", max = 2 }, -- how high the pass cols lie (shapes mountain_passes notch; 0 = r4)
-	{ key = "passCount", max = 2.5, count = 2 }, -- number of passes: 2 x this (1 .. 5; the Studio shows the count)
-	{ key = "peaks", max = 2 },      -- sharper summits and crests (landform step 9; 0 = r4)
-	{ key = "passValleys", max = 1 }, -- passes follow two valleys up to a col instead of a cut (passes.trace; 0 = cut)
-	{ key = "coast", max = 2 },      -- coast roughness (shapes.COAST_RAG)
-	{ key = "rivers", max = 2 },     -- number of rivers (divides the drained area a river needs)
-	{ key = "lakes", max = 3 },      -- number of lakes (landform.LAKES_PER_WATER)
-	{ key = "meander", max = 2 },    -- how strongly rivers wind
-	{ key = "valley", max = 2 },     -- width of river valleys and floodplains
+	{ key = "height", group = "Landscape", max = 2 },     -- overall height: the Relief target (landform.RELIEF_P99), hills included
+	{ key = "hills", group = "Landscape", max = 2 },      -- share of the land that is hill country (landform.HILL_COVER)
+	{ key = "hillHeight", group = "Landscape", max = 2 }, -- height of the hills (landform.HILL_AMP)
+	{ key = "detail", group = "Landscape", max = 2 },     -- surface detail on hills and slopes (detail.DETAIL_AMP)
+	{ key = "foreland", group = "Landscape", max = 3 },   -- foreland ramp towards the range (landform 2c, preset.foreland)
+	{ key = "peaks", group = "Landscape", max = 2 },      -- sharper summits and crests (landform step 9; 0 = r4)
+	{ key = "gullies", group = "Rock and erosion", max = 2 },    -- erosion: spurs and gullies down the slopes (gullies.K1, K2)
+	{ key = "geology", group = "Rock and erosion", max = 2 },    -- rock hardness: bands and inclusions (geology.lua; PROTOTYPE M3a)
+	{ key = "rockSteps", group = "Rock and erosion", max = 2 },  -- rock walls and ledges in hard rock (detail.lua, needs geology)
+	{ key = "talus", group = "Rock and erosion", max = 2 },      -- talus cones below the rock walls (detail.talus)
+	{ key = "rockErosion", group = "Rock and erosion", max = 2 }, -- water and rockfall on steep rock (rockerosion.lua)
+	{ key = "glacier", group = "Rock and erosion", max = 2 },    -- ice-age glaciers: troughs, cirques, ridges (landform 3d, preset.glacier)
+	{ key = "passHeight", group = "Passes", max = 2 }, -- how high the pass cols lie (shapes mountain_passes notch; 0 = r4)
+	{ key = "passCount", group = "Passes", max = 2.5, count = 2 }, -- number of passes: 2 x this (1 .. 5; the Studio shows the count)
+	{ key = "passValleys", group = "Passes", max = 1 }, -- passes follow two valleys up to a col instead of a cut (passes.trace; 0 = cut)
+	{ key = "coast", group = "Water and coast", max = 2 },      -- coast roughness (shapes.COAST_RAG)
+	{ key = "rivers", group = "Water and coast", max = 2 },     -- number of rivers (divides the drained area a river needs)
+	{ key = "lakes", group = "Water and coast", max = 3 },      -- number of lakes (landform.LAKES_PER_WATER)
+	{ key = "meander", group = "Water and coast", max = 2 },    -- how strongly rivers wind
+	{ key = "valley", group = "Water and coast", max = 2 },     -- width of river valleys and floodplains
 }
 
 function M.normalise(settings)
@@ -129,7 +129,8 @@ end
 
 function M.run(settings, map, hooks)
 	hooks = hooks or {}
-	local ctx = { tick = hooks.tick or function() end }
+	local ctx = { tick = hooks.tick or function() end, note = hooks.note or function() end,
+		progress = hooks.progress or function() end }
 	local s = M.normalise(settings)
 	local g, Wf, Hf = M.coarseGrid(map.sizeX, map.sizeY)
 	local timings = {}
@@ -141,15 +142,18 @@ function M.run(settings, map, hooks)
 		if hooks.stage then hooks.stage(name) end
 	end
 
+	ctx.note("Raising the mountains")
 	local shape = shapes.build(s.mapType, g, s.seed, ctx, s.tune, s.side, s.sea)
 	-- (geology and everything built on it: walls, scree, strata, rock erosion; only map types that opt in with
 	-- preset.geology: tested on Mountain Range with Passes only, other types still got puddles, 2026-11-30)
 	if s.tune.geology > 0 and shape.preset.geology then
+		ctx.note("Folding the rock layers")
 		shape.K, shape.phi = geology.build(shape, g, s.seed, ctx)
 		shape.geo = s.tune.geology
 	end
 	stage("shape")
 
+	ctx.note("Finding where the water flows")
 	local f = hydrology.flood(shape.B, g, shape.sea, shape.outlets, ctx)
 	local A = hydrology.accumulate(f, g, shape.inflows)
 	local deps = hydrology.depressions(f, shape.B, g, M.PIT_DEPTH)
@@ -159,20 +163,25 @@ function M.run(settings, map, hooks)
 	local rv, water = hydrology.rivers(f, A, g, aWater, shape.preset.minRiver or M.MIN_RIVER)
 	stage("drainage")
 
+	ctx.note("Laying out the rivers")
 	local paths, shipTo, fpNode = rivers.build({ f = f, A = A, rivers = rv, aWater = aWater }, g, shape,
 		{ ships = s.ships, meander = shape.preset.meander * s.tune.meander, seed = s.seed }, ctx)
 	stage("rivers")
 
+	ctx.note("Shaping valleys and passes")
 	local lf = landform.build(shape, { f = f, A = A, water = water, depressions = deps }, paths, fpNode, g, s, ctx)
 	-- ship channels run on to water as deep as themselves; oxbow lakes need the final floodplains (both carved later)
 	rivers.extendMouths(paths, lf.h, lf.kind, g, detail.SHIP_BED)
 	for _, p in ipairs(rivers.oxbows(paths, lf.h, lf.kind, g, s)) do paths[#paths + 1] = p end
 	stage("landform")
 
+	ctx.note("Sculpting rock walls and gullies")
 	local H, walls = detail.upsample(lf.h, g, Wf, Hf, lf.kind, s, shape.preset, s.seed, ctx, lf.rough, lf.steps, lf.K, nil, lf.strata, lf.strataSl, shape.phi)
-	if lf.strata then rockerosion.run(H, Wf, Hf, lf.strata, shape.K, g, s, s.seed, ctx) end
+	if lf.strata then ctx.note("Weathering the rock"); rockerosion.run(H, Wf, Hf, lf.strata, shape.K, g, s, s.seed, ctx) end
+	ctx.note("Piling up the scree")
 	detail.talus(H, Wf, Hf, walls, s.tune.talus, ctx)
 	stage("detail")
+	ctx.note("Cutting the river beds")
 	detail.carve(H, Wf, Hf, paths, ctx)
 	-- Sea Strait: the shipping lane where the strait is narrow (shapes.lua out.lanes; not a river, so not in paths): ships
 	-- always pass end to end, whatever the coarse cell does to a throat
@@ -180,6 +189,7 @@ function M.run(settings, map, hooks)
 	stage("carve")
 
 	-- (shape.strait: the strait's axis, Sea Strait only; the report measures its crossings along it)
+	ctx.note("Measuring the map")
 	local rep = report.build(H, Wf, Hf, paths, lf.lakes, ctx, lf.corridors,
 		{ g = g, kind = lf.kind, strait = shape.strait })
 	-- what the settings asked for, so the report can say when the map could not give it (offline settings test 2026-10-08:
@@ -207,6 +217,8 @@ function M.job(settings, map, hooks)
 				job.stage = name
 				if hooks.stage then hooks.stage(name) end
 			end,
+			note = function(text) job.note, job.progress = text, nil end,
+			progress = function(f) job.progress = f end,
 			tick = function()
 				if clock() > deadline then coroutine.yield() end
 			end,

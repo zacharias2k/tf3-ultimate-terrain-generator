@@ -1771,6 +1771,13 @@ function M.inactiveFor(typeName, side, sea)
 	local T = M.TYPES[typeName]
 	local list = {}
 	for _, key in ipairs(T and T.inactive or {}) do list[#list + 1] = key end
+	-- sliders of effects the map type does not have (its preset turns them on; passes: Mountain Range with Passes)
+	local pre = T and T.preset or {}
+	local function off(key) list[#list + 1] = key end
+	if not pre.geology then off("geology"); off("rockSteps"); off("talus"); off("rockErosion") end
+	if not pre.foreland or pre.foreland <= 0 then off("foreland") end
+	if not pre.glacier or pre.glacier <= 0 then off("glacier") end
+	if typeName ~= "mountain_passes" then off("passHeight"); off("passCount"); off("passValleys") end
 	if M.noSea(typeName, side, sea) then
 		local has = false
 		for _, key in ipairs(list) do has = has or key == "coast" end
