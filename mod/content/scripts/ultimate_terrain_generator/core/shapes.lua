@@ -176,14 +176,18 @@ M.TYPES.mountain_passes = {
 		end
 		for idx, px in ipairs(pxs) do
 			local wig = curve(noise.perlin(noise.derive(seed, "pass" .. idx)), 2400, 3)
-			local at = function(Y) return px + 0.05 * cw * wig(Y) end
+			-- Pass height: tighter bends on top (a pass road winds; the broad bends alone read as straight)
+			local wind = curve(noise.perlin(noise.derive(seed, "passwind" .. idx)), 700, 2)
+			local wa = M.passWind or 0
+			local at = function(Y) return px + 0.05 * cw * wig(Y) + wa * wind(Y) end
 			s.passes[idx] = at
 			local yr = s.rangeAt(px)
 			local coast = ch * (0.06 + 0.045 * s.cs(px))
 			local Y0, Y1 = max(coast + 0.04 * ch, yr - 0.27 * ch), min(0.97 * ch, yr + 0.27 * ch)
 			local line = {}
-			for q = 0, 64 do
-				local Y = Y0 + (Y1 - Y0) * q / 64
+			local QN = wa > 0 and 256 or 64 -- (the tight bends need a finer polyline)
+			for q = 0, QN do
+				local Y = Y0 + (Y1 - Y0) * q / QN
 				line[#line + 1] = { X = at(Y), Y = Y }
 			end
 			s.corridors[idx] = line
@@ -1963,8 +1967,9 @@ function M.build(typeName, g, seed, ctx, tune, side, sea)
 	-- not) and the coarse cell (its narrows stay at least 5 cells wide); the other types ignore both.
 	local ragScale = noSea and 0 or (tune and tune.coast or 1)
 	M.passCount = max(1, floor(2 * ((tune and tune.passCount) or 1) + 0.5)) -- (read by mountain_passes setup)
-	local s = T.setup(cw, ch, r, seed, ragScale, variant, cell)
 	local ph = (tune and tune.passHeight) or 1
+	M.passWind = 220 * min(2, ph) -- metres: tighter bends of the pass axes (Mountain Passes; 0 = r4)
+	local s = T.setup(cw, ch, r, seed, ragScale, variant, cell)
 	s.passNotch, s.passNotchB = 0.6 * max(0, 1 - 0.5 * ph), 0.7 * max(0.2, 1 - 0.35 * ph)
 	s.passWidth = 0.05 * (1 - 0.25 * min(2, ph)) -- a narrower notch: a pass, not a broad valley
 	s.noSea = noSea
