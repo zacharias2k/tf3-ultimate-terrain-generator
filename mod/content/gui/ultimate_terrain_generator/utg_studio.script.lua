@@ -354,6 +354,7 @@ local TUNE_LABELS = {
 	rockSteps = "Rock walls",
 	strata = "Rock beds",
 	talus = "Scree",
+	rockErosion = "Rock erosion",
 }
 -- What each slider does on the map, in plain words for players new to terrain generation (owner 2026-10-13, REVIEW B2:
 -- "'Hill Country' and 'Hill Height' need at least a tooltip explaining what they do"). Each text follows the core's
@@ -381,6 +382,7 @@ local TUNE_TIPS = {
 	rockSteps = "Steep rock walls where a hard rock layer lies above softer rock on a mountainside, tens of metres high, running along the layer and breaking off; gullies cut through them. Needs Rock layers above 0 %. 0 % gives no walls; raise it for more and higher walls. Pass floors stay free. Prototype.",
 	strata = "Layers of rock on the steep slopes: hard beds stand as low walls and ledges, soft beds between them weather back, so the mountainsides show bands like real sedimentary rock. 0 % gives the walls alone. Mountain Range with Passes only.",
 	talus = "Slopes of fallen rock piled up at the foot of the rock walls, at the steep angle loose stones settle at. They soften the bottom of the walls into aprons. Needs Rock walls. 0 % gives bare walls down to the ground; raise it for scree reaching higher up the walls. Prototype.",
+	rockErosion = "Water and rockfall wearing the steep rock: gathering water cuts a few couloirs that branch upwards, leaving ribs and pillars between them. Needs Rock layers. 0 % keeps the rock as shaped; raise it for deeper, more numerous couloirs. Adds generation time. Prototype.",
 }
 -- The Terrain box's tooltip per climate (core/climate.lua profile key; a climate it does not know gets Temperate's, as
 -- profile() does). The map types and their heights are Temperate's in every climate (revision 4), but each climate paints
