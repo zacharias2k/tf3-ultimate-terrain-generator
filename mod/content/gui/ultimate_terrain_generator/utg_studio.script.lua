@@ -353,6 +353,8 @@ local TUNE_LABELS = {
 	foreland = "Foreland rise",
 	peaks = "Sharp peaks",
 	glacier = "Glaciers",
+	passHeight = "Pass height",
+	passValleys = "Pass valleys",
 }
 -- What each slider does on the map, in plain words for players new to terrain generation (owner 2026-10-13, REVIEW B2:
 -- "'Hill Country' and 'Hill Height' need at least a tooltip explaining what they do"). Each text follows the core's
@@ -379,6 +381,8 @@ local TUNE_TIPS = {
 	foreland = "How much the land between the rivers rises towards the mountains, so the foothills climb steadily from the coast and the map edges up to the range. The rivers stay low and cut valleys into it. 0 % keeps the foreland low and flat; raise it for higher foothills and taller mountains. Mountain Range with Passes only.",
 	peaks = "How pointed the summits and crests of the high ground are. 0 % keeps the rounded tops of earlier versions; raise it for sharper peaks and narrower ridges. Valleys and low ground are not changed.",
 	glacier = "Ice-age glaciers in the high mountains: they widened the upper valleys into broad troughs with flat, smooth floors and steep walls, and left sharp ridges between them. Only removes rock, never adds; the rivers and passes stay as they are. 0 % gives the valleys as rivers alone carve them; raise it for wider troughs. Mountain Range with Passes only.",
+	passHeight = "How high the passes cross the range. Higher passes mean a longer climb at the same grade, so railways need more length (loops, longer ramps) to cross. 0 % gives the low passes of earlier versions. Mountain Range with Passes and Alpine.",
+	passValleys = "How the pass routes run. At 100 % each pass climbs two natural valleys from both sides to a saddle in the crest, winding where the valleys wind. 0 % gives the straight cut through the range of earlier versions. Mountain Range with Passes only.",
 }
 -- The Terrain box's tooltip per climate (core/climate.lua profile key; a climate it does not know gets Temperate's, as
 -- profile() does). The map types and their heights are Temperate's in every climate (revision 4), but each climate paints
