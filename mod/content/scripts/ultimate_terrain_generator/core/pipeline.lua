@@ -77,6 +77,7 @@ M.TUNE = {
 	{ key = "talus", max = 2 },      -- talus cones below the rock walls (detail.talus)
 	{ key = "rockErosion", max = 2 }, -- water and rockfall on steep rock (rockerosion.lua)
 	{ key = "glacier", max = 2 },    -- ice-age glaciers: troughs, cirques, ridges (landform 3d, preset.glacier)
+	{ key = "passHeight", max = 2 }, -- how high the pass cols lie (shapes mountain_passes notch; 0 = r4)
 	{ key = "coast", max = 2 },      -- coast roughness (shapes.COAST_RAG)
 	{ key = "rivers", max = 2 },     -- number of rivers (divides the drained area a river needs)
 	{ key = "lakes", max = 3 },      -- number of lakes (landform.LAKES_PER_WATER)

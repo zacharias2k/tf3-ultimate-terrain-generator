@@ -198,8 +198,10 @@ M.TYPES.mountain_passes = {
 		local n = noise.fbm(s.n, X / 2200, Y / 2200, 5, 0.5)
 		-- both sides fall away from the range: south to the sea, north to the north edge
 		local side = Y < yr and 60 * (Y - coast) / max(yr - coast, 1) or 60 * (1 - (Y - yr) / max(ch - yr, 1))
-		local B = 900 * belt * (1 - 0.7 * notch) + side + 90 * n
-		local U = 0.25 + 1.6 * belt * (1 - 0.6 * notch) + 0.3 * (n + 0.5)
+		local B = 900 * belt * (1 - s.passNotchB * notch) + side + 90 * n
+		-- the uplift's notch along the passes: 0.6 in r4; Pass height (tune.passHeight, 100 % = 0.3) keeps more of
+		-- the range on the pass axis, so the cols lie higher and the climb is longer (owner 2026-11-30: too low)
+		local U = 0.25 + 1.6 * belt * (1 - s.passNotch * notch) + 0.3 * (n + 0.5)
 		return B, max(U, 0.08), false
 	end,
 }
@@ -1938,6 +1940,8 @@ function M.build(typeName, g, seed, ctx, tune, side, sea)
 	-- not) and the coarse cell (its narrows stay at least 5 cells wide); the other types ignore both.
 	local ragScale = noSea and 0 or (tune and tune.coast or 1)
 	local s = T.setup(cw, ch, r, seed, ragScale, variant, cell)
+	local ph = (tune and tune.passHeight) or 1
+	s.passNotch, s.passNotchB = 0.6 * max(0, 1 - 0.5 * ph), 0.7 * max(0.2, 1 - 0.35 * ph)
 	s.noSea = noSea
 	s.ragScale = ragScale
 	-- edges where every node is an outlet: the sea's edge on a map without sea (rivers leave the map anywhere along
