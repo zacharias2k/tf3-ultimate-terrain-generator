@@ -34,3 +34,8 @@ Case files: `sizeX`, `sizeY` (metres) and `settings` as `pipeline.run` takes the
 Slider values are multipliers: 100 % in the Studio = 1.0 here.
 
 Timing (cloud VM, 1 core): 24 km map about 45 s, 6 km about 8 s.
+
+## Speed
+
+The runner uses LuaJIT when lupa has it (about 7 x faster; same heights and report as Lua 5.2 on the reference
+maps). `--lua52` runs on Lua 5.2 as the game does: use it for a final check of anything that might depend on it.
