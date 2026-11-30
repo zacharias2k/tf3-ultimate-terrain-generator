@@ -142,6 +142,22 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 	-- walls. (Remapping the height into steps drew bands along the contour lines, 2026-11-30.)
 	local tmpK = K and steps and rows(K)
 	local tmpS = steps and rows(steps)
+	-- coarse cells whose cubic stencil reads any wall strength (others skip the wall work per 4 m node)
+	local stepCell = {}
+	if steps then
+		for jc = 0, hcN - 1 do
+			for ic = 0, wc - 1 do
+				local any = false
+				for jj = max(0, jc - 1), min(hcN - 1, jc + 2) do
+					for ii = max(0, ic - 1), min(wc - 1, ic + 2) do
+						if steps[jj * wc + ii + 1] > 0.01 then any = true break end
+					end
+					if any then break end
+				end
+				stepCell[jc * wc + ic + 1] = any
+			end
+		end
+	end
 	local stepRow = {}
 	if steps then
 		for jc = 0, hcN - 1 do
@@ -157,14 +173,21 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 	end
 	local sn = steps and noise.perlin(noise.derive(seed, "rocksteps"))
 	local WK, WB, WWL = M.WALL_K, M.WALL_BACK, M.WALL_WL
-	local function wall(kv, x, y)
-		local e = kv - WK + 0.06 * sn(x / 260, y / 260) + 0.03 * sn(x / 90 + 5.3, y / 90 - 2.1)
-		if e < -0.1 or e > WB then return 0, 0 end
-		local q = (e + M.WALL_EDGE) / (2 * M.WALL_EDGE) -- the wall: hardness WALL_K +- WALL_EDGE
-		q = q < 0 and 0 or (q > 1 and 1 or q)
-		local back = e > 0 and 1 - (e / WB) ^ 2 or 1
-		local hgt = M.WALL_H * (0.55 + 0.45 * sn(x / WWL + 31.7, y / WWL - 12.2))
-		return hgt * q * q * (3 - 2 * q) * back, (q > 0 and q < 1) and hgt or 0
+	local wcache = {}
+	local stepFrom = M.STEP_FROM
+	local function wallNoise(jt) -- per 16 m row: { wobble, height noise } per 16 m column
+		local r = wcache[jt]
+		if r then return r end
+		r = {}
+		local y = jt * 16
+		for it = 0, floor((Wf - 1) / 4) + 2 do
+			local x = it * 16
+			r[2 * it + 1] = 0.06 * sn(x / 260, y / 260) + 0.03 * sn(x / 90 + 5.3, y / 90 - 2.1)
+			r[2 * it + 2] = sn(x / WWL + 31.7, y / WWL - 12.2)
+		end
+		wcache[jt] = r
+		wcache[jt - 3] = nil
+		return r
 	end
 	-- coarse rows whose cubic reads any roughness; rows of plain, floodplain or sea get no detail and are skipped
 	local roughRow = {}
@@ -256,19 +279,37 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 			end
 		end
 		local useS = tmpS and tmpK and stepRow[jc]
+		local jcw = jc * wc + 1
+		-- the wall's noise (wobble, height) on a 16 m grid, two rows kept and read bilinearly: the noise per 4 m node cost
+		-- most of the wall time
+		local nA, nB, fy16
+		if useS then
+			local jt = floor(j / 4)
+			nA, nB, fy16 = wallNoise(jt), wallNoise(jt + 1), (j % 4) / 4
+		end
 		for i = 0, Wf - 1 do
 			local v = w0 * tmp[r0 + i] + w1 * tmp[r1 + i] + w2 * tmp[r2 + i] + w3 * tmp[r3 + i]
-			if useS and v > M.STEP_FROM then
+			if useS and v > stepFrom and stepCell[jcw + col0[i]] then
 				local sv = w0 * tmpS[r0 + i] + w1 * tmpS[r1 + i] + w2 * tmpS[r2 + i] + w3 * tmpS[r3 + i]
 				if sv > 0.01 then
 					local kv = w0 * tmpK[r0 + i] + w1 * tmpK[r1 + i] + w2 * tmpK[r2 + i] + w3 * tmpK[r3 + i]
-					local wv, face = wall(kv, i * 4, j * 4)
-					local f = min(1, sv)
-					v = v + f * wv
-					-- the wall's face (not the raised ground behind it): the scree sources
-					if face * f > 5 then
-						local q = floor(j / 4) * w16 + floor(i / 4) + 1
-						if face * f > (WH[q] or 0) then WH[q] = face * f end
+					-- the wall (inline: a function call per node cost seconds)
+					local it, fx = floor(i / 4), (i % 4) / 4
+					local p = 2 * it + 1
+					local e = kv - WK + ((nA[p] * (1 - fx) + nA[p + 2] * fx) * (1 - fy16) + (nB[p] * (1 - fx) + nB[p + 2] * fx) * fy16)
+					if e >= -0.1 and e <= WB then
+						local q = (e + M.WALL_EDGE) / (2 * M.WALL_EDGE)
+						q = q < 0 and 0 or (q > 1 and 1 or q)
+						local hn = (nA[p + 1] * (1 - fx) + nA[p + 3] * fx) * (1 - fy16) + (nB[p + 1] * (1 - fx) + nB[p + 3] * fx) * fy16
+						local back = e > 0 and 1 - (e / WB) * (e / WB) or 1
+						local f = min(1, sv)
+						local hgt = M.WALL_H * (0.55 + 0.45 * hn)
+						v = v + f * hgt * q * q * (3 - 2 * q) * back
+						-- the wall's face (not the raised ground behind it): the scree sources
+						if q > 0 and q < 1 and f * hgt > 5 then
+							local qq = floor(j / 4) * w16 + floor(i / 4) + 1
+							if f * hgt > (WH[qq] or 0) then WH[qq] = f * hgt end
+						end
 					end
 				end
 			end
@@ -407,8 +448,12 @@ function M.talus(H, Wf, Hf, walls, strength, ctx)
 	-- scree only comes to rest where the ground is gentler than its own slope, and only on the ground below its wall:
 	-- the cones do not spread over steeper ground (it buried whole steep faces in flat planes) nor on through ground
 	-- they lie below (through ridges); its thickness is capped
+	local j0, j1 = h, -1
+	for k in pairs(WH) do local j = floor((k - 1) / w); j0, j1 = min(j0, j), max(j1, j) end
+	local reach = floor(400 / 16)
+	j0, j1 = max(0, j0 - reach), min(h - 1, j1 + reach)
 	local G, ok = {}, {}
-	for k = 1, n do
+	for k = j0 * w + 1, (j1 + 1) * w do
 		local i, j = (k - 1) % w, floor((k - 1) / w)
 		local z = at(i, j)
 		G[k] = z
@@ -420,10 +465,6 @@ function M.talus(H, Wf, Hf, walls, strength, ctx)
 		t = t < 0 and 0 or (t > 1 and 1 or t)
 		ok[k] = 1 - t * t * (3 - 2 * t)
 	end
-	local j0, j1 = h, -1
-	for k in pairs(WH) do local j = floor((k - 1) / w); j0, j1 = min(j0, j), max(j1, j) end
-	local reach = floor(400 / 16)
-	j0, j1 = max(0, j0 - reach), min(h - 1, j1 + reach)
 	for _ = 1, 2 do
 		for j = j0, j1 do
 			for i = 0, w - 1 do
@@ -457,44 +498,60 @@ function M.talus(H, Wf, Hf, walls, strength, ctx)
 		end
 	end
 	-- smooth the cone surface and the rest mask (16 m sources and single-node samples drew blocks and steps)
-	for k = 1, n do if T[k] == ninf then T[k] = G[k] - 30 end end
-	local function blur3(a)
-		local b = {}
-		for j = j0, j1 do
-			for i = 0, w - 1 do
-				local s, c = 0, 0
-				for dj = max(j0, j - 1), min(j1, j + 1) do
-					for di = max(0, i - 1), min(w - 1, i + 1) do s = s + a[dj * w + di + 1]; c = c + 1 end
+	-- cells under a cone (dilated by the blur's reach below): only their 4 m nodes are visited at the end
+	local cone = {}
+	for j = j0, j1 do
+		for i = 0, w - 1 do
+			local k = j * w + i + 1
+			if T[k] > G[k] - 25 then
+				for jj = max(j0, j - 3), min(j1, j + 3) do
+					for ii = max(0, i - 3), min(w - 1, i + 3) do cone[jj * w + ii + 1] = true end
 				end
-				b[j * w + i + 1] = s / c
 			end
 		end
-		for j = j0, j1 do for i = 0, w - 1 do local k = j * w + i + 1; a[k] = b[k] end end
+	end
+	for k = j0 * w + 1, (j1 + 1) * w do if T[k] == ninf then T[k] = G[k] - 30 end end
+	local function blur3(a) -- 3 x 3 box, separable, over the rows j0 .. j1
+		local b = {}
+		for j = j0, j1 do
+			local r = j * w
+			for i = 0, w - 1 do
+				local l, m, q = a[r + (i > 0 and i or 1)], a[r + i + 1], a[r + (i < w - 1 and i + 2 or w)]
+				b[r + i + 1] = (l + m + q) / 3
+			end
+		end
+		for j = j0, j1 do
+			local r = j * w
+			local up, dn = (j > j0 and j - 1 or j) * w, (j < j1 and j + 1 or j) * w
+			for i = 1, w do a[r + i] = (b[up + i] + b[r + i] + b[dn + i]) / 3 end
+		end
 		if ctx then ctx.tick() end
 	end
 	for _ = 1, 2 do blur3(T); blur3(ok) end
 	-- add it at 4 m (bilinear), only where it lies above the ground, at most TALUS_MAX thick
 	local cap = M.TALUS_MAX * min(2, strength)
-	for j = j0 * 4, min(Hf - 1, j1 * 4 + 3) do
-		local jt = floor(j / 4)
-		local fy = (j - jt * 4) / 4
+	for jt = j0, j1 do
 		local ja = min(jt + 1, h - 1)
-		local row = j * Wf + 1
-		for i = 0, Wf - 1 do
-			local it = floor(i / 4)
-			local a = T[jt * w + it + 1]
-			if a > ninf then
-				local fx = (i - it * 4) / 4
+		for it = 0, w - 1 do
+			local ka = jt * w + it + 1
+			if cone[ka] then
 				local ib = min(it + 1, w - 1)
-				local b, c, d = T[jt * w + ib + 1], T[ja * w + it + 1], T[ja * w + ib + 1]
-				if b > ninf and c > ninf and d > ninf then
-					local t = (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
-					local k = row + i
-					if t > H[k] then
-						local ka, kb, kc, kd = jt * w + it + 1, jt * w + ib + 1, ja * w + it + 1, ja * w + ib + 1
-						local o = (ok[ka] * (1 - fx) + ok[kb] * fx) * (1 - fy) + (ok[kc] * (1 - fx) + ok[kd] * fx) * fy
-						-- thickness grows smoothly towards the cap (no flat-topped aprons)
-						H[k] = H[k] + o * cap * (1 - math.exp(-(t - H[k]) / cap))
+				local kb, kc, kd = jt * w + ib + 1, ja * w + it + 1, ja * w + ib + 1
+				local a, b, c, d = T[ka], T[kb], T[kc], T[kd]
+				local oa, ob, oc, od = ok[ka], ok[kb], ok[kc], ok[kd]
+				if c == nil then c, d, oc, od = a, b, oa, ob end
+				for j = jt * 4, min(Hf - 1, jt * 4 + 3) do
+					local fy = (j - jt * 4) / 4
+					local row = j * Wf + 1
+					for i = it * 4, min(Wf - 1, it * 4 + 3) do
+						local fx = (i - it * 4) / 4
+						local t = (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
+						local k = row + i
+						if t > H[k] then
+							local o = (oa * (1 - fx) + ob * fx) * (1 - fy) + (oc * (1 - fx) + od * fx) * fy
+							-- thickness grows smoothly towards the cap (no flat-topped aprons)
+							H[k] = H[k] + o * cap * (1 - math.exp(-(t - H[k]) / cap))
+						end
 					end
 				end
 			end
