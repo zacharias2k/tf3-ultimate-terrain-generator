@@ -13,10 +13,12 @@ Run:
     python tools/utg_run.py tools/cases/passes_ref.json --size 8000 --name quick
     python tools/utg_run.py tools/cases/passes_ref.json --set tune.gullies=0 --name no_gullies
 
-Close-ups at full 4 m resolution (metres from the south-west corner, east / north / side length):
+Close-ups at full 4 m resolution with `--crop X,Y,W,H` (metres): a W x H rectangle whose south-west corner is (X, Y),
+measured from the map's south-west corner (X east, Y north, as in the game):
 
-    python tools/utg_run.py tools/cases/passes_default.json --name before --crop 12000,8000,1500
-    python tools/utg_run.py tools/cases/passes_default.json --name after --set tune.gullies=0 --crop 12000,8000,1500
+    python tools/utg_run.py tools/cases/passes_default.json --name before --crop 11250,7250,1500,1500
+    python tools/utg_run.py tools/cases/passes_default.json --name after --set tune.gullies=0 --crop 11250,7250,1500,1500
+    python tools/utg_run.py tools/cases/passes_default.json --name strip --crop 2000,11000,6000,1500
     python tools/compare.py tools/out/ab.png tools/out/before_crop.png:before tools/out/after_crop.png:"erosion 0"
 
 Output in `tools/out/` (ignored by git):
