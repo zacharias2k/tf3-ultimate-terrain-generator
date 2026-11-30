@@ -355,15 +355,15 @@ local TUNE_LABELS = {
 	gullies = "Erosion",
 	foreland = "Foreland rise",
 	peaks = "Sharp peaks",
-	glacier = "Glaciers",
-	passHeight = "Pass height",
-	passValleys = "Pass valleys",
-	passCount = "Number of passes",
 	geology = "Rock layers",
 	rockSteps = "Rock walls",
 	strata = "Rock beds",
 	talus = "Scree",
 	rockErosion = "Rock erosion",
+	glacier = "Glaciers",
+	passHeight = "Pass height",
+	passValleys = "Pass valleys",
+	passCount = "Number of passes",
 }
 -- What each slider does on the map, in plain words for players new to terrain generation (owner 2026-10-13, REVIEW B2:
 -- "'Hill Country' and 'Hill Height' need at least a tooltip explaining what they do"). Each text follows the core's
@@ -389,15 +389,15 @@ local TUNE_TIPS = {
 	valley = "How wide the flat valley floors along the rivers are. Wider valleys give more flat land beside the rivers for towns, stations and railways; at 0 % the valleys are narrow with steep sides.",
 	foreland = "How much the land between the rivers rises towards the mountains, so the foothills climb steadily from the coast and the map edges up to the range. The rivers stay low and cut valleys into it. 0 % keeps the foreland low and flat; raise it for higher foothills and taller mountains. Mountain Range with Passes only.",
 	peaks = "How pointed the summits and crests of the high ground are. 0 % keeps the rounded tops of earlier versions; raise it for sharper peaks and narrower ridges. Valleys and low ground are not changed.",
-	glacier = "Ice-age glaciers in the high mountains: they widened the upper valleys into broad troughs with flat, smooth floors and steep walls, and left sharp ridges between them. Only removes rock, never adds; the rivers and passes stay as they are. 0 % gives the valleys as rivers alone carve them; raise it for wider troughs. Mountain Range with Passes only.",
-	passHeight = "How high the passes cross the range. Higher passes mean a longer climb at the same grade, so railways need more length (loops, longer ramps) to cross. 0 % gives the low passes of earlier versions. Mountain Range with Passes and Alpine.",
-	passValleys = "How the pass routes run. At 100 % each pass climbs two natural valleys from both sides to a saddle in the crest, winding where the valleys wind. 0 % gives the straight cut through the range of earlier versions. Mountain Range with Passes only.",
-	passCount = "How many passes cross the range (1 to 5; 2 as before). The passes are spread over the width of the map. Mountain Range with Passes and Alpine.",
 	geology = "Hard and soft rock in bands along the mountains. Hard rock stands as steep ribs, peaks and massifs; soft rock is worn down into wide, gentle valleys; the passes cross weaker rock. 0 % gives uniform rock (the map as before); raise it for a stronger contrast between ridges and valleys. Prototype.",
 	rockSteps = "Steep rock walls where a hard rock layer lies above softer rock on a mountainside, tens of metres high, running along the layer and breaking off; gullies cut through them. Needs Rock layers above 0 %. 0 % gives no walls; raise it for more and higher walls. Pass floors stay free. Prototype.",
 	strata = "Layers of rock on the steep slopes: hard beds stand as low walls and ledges, soft beds between them weather back, so the mountainsides show bands like real sedimentary rock. 0 % gives the walls alone. Mountain Range with Passes only.",
 	talus = "Slopes of fallen rock piled up at the foot of the rock walls, at the steep angle loose stones settle at. They soften the bottom of the walls into aprons. Needs Rock walls. 0 % gives bare walls down to the ground; raise it for scree reaching higher up the walls. Prototype.",
 	rockErosion = "Water and rockfall wearing the steep rock: gathering water cuts a few couloirs that branch upwards, leaving ribs and pillars between them. Needs Rock layers. 0 % keeps the rock as shaped; raise it for deeper, more numerous couloirs. Adds generation time. Prototype.",
+	glacier = "Ice-age glaciers in the high mountains: they widened the upper valleys into broad troughs with flat, smooth floors and steep walls, and left sharp ridges between them. Only removes rock, never adds; the rivers and passes stay as they are. 0 % gives the valleys as rivers alone carve them; raise it for wider troughs. Mountain Range with Passes only.",
+	passHeight = "How high the passes cross the range. Higher passes mean a longer climb at the same grade, so railways need more length (loops, longer ramps) to cross. 0 % gives the low passes of earlier versions. Mountain Range with Passes and Alpine.",
+	passValleys = "How the pass routes run. At 100 % each pass climbs two natural valleys from both sides to a saddle in the crest, winding where the valleys wind. 0 % gives the straight cut through the range of earlier versions. Mountain Range with Passes only.",
+	passCount = "How many passes cross the range (1 to 5; 2 as before). The passes are spread over the width of the map. Mountain Range with Passes and Alpine.",
 }
 -- The Terrain box's tooltip per climate (core/climate.lua profile key; a climate it does not know gets Temperate's, as
 -- profile() does). The map types and their heights are Temperate's in every climate (revision 4), but each climate paints

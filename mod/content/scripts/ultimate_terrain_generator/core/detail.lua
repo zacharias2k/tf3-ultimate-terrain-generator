@@ -32,7 +32,6 @@ M.DETAIL_AMP = { 5.0, 5.75, 6.5, 7.25, 8.0 }
 M.DETAIL_FROM, M.DETAIL_FULL = 3, 18  -- detail fades in between these heights (m)
 M.GUARD = 0.4                          -- minimum height of land squares (m)
 M.DETAIL_FLOOR = 0.5                   -- m: detail and gullies never take land that was above +3 m below this
-M.TILE = 256
 M.STRATA_FROM = -100   -- metres: rock layers from .. to (after dip and fold)
 M.STRATA_TO = 1500
 M.STRATA_T = { 15, 70, 25, 140 } -- metres: thickness of soft beds from .. to, hard beds from .. to

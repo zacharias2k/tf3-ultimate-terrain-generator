@@ -1090,12 +1090,14 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 					local up = (kl > 1e-6 and sl > 1e-6) and max(0, (kx * gx + ky * gy) / (kl * 2 * sl)) or 0
 					local st = stepAmp * smoothstep(0.08, 0.25, sl) * smoothstep(0.3, 0.7, up)
 					if calm then st = st * calm[k] end
+					if ice then st = st * (1 - 0.5 * ice[k]) end -- (polished trough floors: weaker walls)
 					steps[k] = st
 				end
 				-- strata (detail.lua): rock layers show on steep ground, whichever way the hardness runs
 				if strata then
 					local sa = strataAmp * smoothstep(0.1, 0.3, sl)
 					if calm then sa = sa * calm[k] end
+					if ice then sa = sa * (1 - 0.5 * ice[k]) end
 					strata[k] = sa
 					strataSl[k] = sl
 				end
@@ -1106,8 +1108,6 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 			end
 		end
 	end
-	return { h = H, kind = kind, lakes = lakes, corridors = corridors, rough = rough, sLimit = sLimit, reliefScale = s, ice = ice,
-		lakesWanted = want }
 	-- walls fade out along their run instead of ending where the mask's coarse cell ends (straight cut-offs)
 	if steps then
 		grid.blur(steps, w, h, 2, function(k) return kind[k] ~= 0 end, ctx)
@@ -1120,7 +1120,7 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 		grid.blur(strataSl, w, h, 1, function(k) return kind[k] ~= 0 end, ctx)
 		if calm then for k = 1, n do strata[k] = strata[k] * calm[k] end end
 	end
-	return { h = H, kind = kind, lakes = lakes, corridors = corridors, rough = rough, sLimit = sLimit, reliefScale = s,
+	return { h = H, kind = kind, lakes = lakes, corridors = corridors, rough = rough, sLimit = sLimit, reliefScale = s, ice = ice,
 		steps = steps, K = K, strata = strata, strataSl = strataSl, lakesWanted = want }
 end
 

@@ -146,12 +146,8 @@ M.TYPES.delta_lowlands = {
 M.TYPES.mountain_passes = {
 	-- foreland 0.3: the land between the rivers rises towards the range by up to 30 % of the Relief target (landform 2c)
 	preset = { relief = 1.5, ships = 0, shelf = { slope = 0.025, max = 60 }, lakes = 0.6, rivers = 0.8, meander = 0.8,
-		valley = 0.8, estuary = 900, channels = 0.3, uplands = 0, foreland = 0.3 },
-		valley = 0.8, estuary = 900, channels = 0.3, uplands = 0, glacier = 1 },
-		valley = 0.8, estuary = 900, channels = 0.3, uplands = 0, geology = true },
-	setup = function(cw, ch, r, seed)
-		valley = 0.8, estuary = 900, channels = 0.3, uplands = 0, passes = true, passNotch = true },
-		valley = 0.8, estuary = 900, channels = 0.3, uplands = 0, passes = true },
+		valley = 0.8, estuary = 900, channels = 0.3, uplands = 0, foreland = 0.3, glacier = 1, geology = true, passes = true,
+		passNotch = true },
 	setup = function(cw, ch, r, seed, _, _, _, tune)
 		local s = {}
 		s.rg = curve(noise.perlin(noise.derive(seed, "range")), 3500, 3)
