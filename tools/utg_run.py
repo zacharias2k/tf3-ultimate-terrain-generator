@@ -217,6 +217,10 @@ def main():
     raw = base + ".u16"
     w, h = host.writeHeights(result, raw)
     report = host.reportText(result)
+    c = result.coarse
+    if c is not None and c.K is not None:  # rock hardness (geology.lua), coarse grid, north up
+        gw, gh = int(c.g.w), int(c.g.h)
+        np.save(base + "_K.npy", np.flipud(np.array([c.K[k] for k in range(1, gw * gh + 1)]).reshape(gh, gw)))
     del result
     lua.execute("collectgarbage()")
 

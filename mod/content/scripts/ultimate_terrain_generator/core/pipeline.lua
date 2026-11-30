@@ -37,6 +37,7 @@ local hydrology = require(P .. "hydrology.lua")
 local rivers = require(P .. "rivers.lua")
 local landform = require(P .. "landform.lua")
 local detail = require(P .. "detail.lua")
+local geology = require(P .. "geology.lua")
 local report = require(P .. "report.lua")
 
 local M = {}
@@ -68,7 +69,8 @@ M.TUNE = {
 	{ key = "hills", max = 2 },      -- share of the land that is hill country (landform.HILL_COVER)
 	{ key = "hillHeight", max = 2 }, -- height of the hills (landform.HILL_AMP)
 	{ key = "detail", max = 2 },     -- surface detail on hills and slopes (detail.DETAIL_AMP)
-	{ key = "gullies", max = 2 },    -- erosion: spurs and gullies down the slopes (gullies.K1, K2)
+	{ key = "gullies", max = 2 },
+	{ key = "geology", max = 2 },    -- rock hardness: bands and inclusions (geology.lua; PROTOTYPE M3a)    -- erosion: spurs and gullies down the slopes (gullies.K1, K2)
 	{ key = "coast", max = 2 },      -- coast roughness (shapes.COAST_RAG)
 	{ key = "rivers", max = 2 },     -- number of rivers (divides the drained area a river needs)
 	{ key = "lakes", max = 3 },      -- number of lakes (landform.LAKES_PER_WATER)
@@ -130,6 +132,7 @@ function M.run(settings, map, hooks)
 	end
 
 	local shape = shapes.build(s.mapType, g, s.seed, ctx, s.tune, s.side, s.sea)
+	if s.tune.geology > 0 then shape.K, shape.geo = geology.build(shape, g, s.seed, ctx), s.tune.geology end
 	stage("shape")
 
 	local f = hydrology.flood(shape.B, g, shape.sea, shape.outlets, ctx)
@@ -171,7 +174,7 @@ function M.run(settings, map, hooks)
 		heights = H, w = Wf, h = Hf, report = rep, paths = paths, lakes = lf.lakes, corridors = lf.corridors,
 		strait = shape.strait, lanes = shape.lanes, -- (Sea Strait only: its axis and the carved lane; tools measure them)
 		timings = timings, settings = s,
-		coarse = { g = g, h = lf.h, kind = lf.kind, A = A, B = shape.B, U = shape.U, water = water,
+		coarse = { g = g, h = lf.h, kind = lf.kind, A = A, B = shape.B, U = shape.U, K = shape.K, water = water,
 			orientation = shape.orientation },
 	}
 end
