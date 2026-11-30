@@ -86,6 +86,8 @@ M.LIFT = 0.7       -- raised ground (plateaus) at lift 1, as a share of the Reli
 M.PASS_FLOOR = 140 -- metres: flat floor of a pass corridor (room for a road and a double track)
 M.PASS_SIDE = 2    -- Pass height at 100 %: pass sides this much steeper (+1)
 M.PASS_CALM = 120  -- metres beyond the pass floor over which the fine detail returns
+M.PASS_NATURAL_FLOOR = 0.85 -- Pass valleys: the flat floor this much narrower (140 m -> ~20 m)
+M.PASS_NATURAL_DETAIL = 0.5 -- Pass valleys: share of the fine detail kept on the pass floor
 -- Hill country ("game scale", run 5): the drainage model alone gives smooth slopes kilometres long, which read as
 -- "real-life true" but empty at the game's scale. Vanilla Temperate gets its look from a patchwork of flat plains
 -- and hill country with 500 m noise in the hills (vanilla_temperate_heightmap.md 2.3-2.5). We add the same idea on
@@ -801,15 +803,19 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 	--     Gentle and Mountainous ran 5-8 % over target on average, single passes up to a third).
 	local passRaise = (tune.passHeight or 1) -- (passes.lua: 0 = graded railway floor as r4, 1 = natural pass)
 	local passSide = 1 + M.PASS_SIDE * (tune.passHeight or 1)
-	local corridors = passes.build(H, g, shape.corridors, relief, M.BEACH, M.PASS_FLOOR * 0.5, passRaise)
 	-- Pass valleys: each route follows the drainage of the heights so far (river valleys, massifs) from its col down
 	-- both sides (passes.trace), instead of the straight axis
 	local axes = shape.corridors
-	if shape.cols and (tune.passValleys or 1) > 0 and axes and #axes > 0 then
+	-- natural passes (Pass valleys): the route keeps the valley as it is, no engineered trench: a narrow floor (a road,
+	-- not a 140 m railway bed), valley sides as steep as any valley's, and the fine detail stays on the floor
+	local pv = (shape.cols and axes and #axes > 0) and min(1, tune.passValleys or 1) or 0
+	local floorHalf = M.PASS_FLOOR * 0.5 * (1 - M.PASS_NATURAL_FLOOR * pv)
+	passSide = passSide + (1 - passSide) * pv
+	if pv > 0 then
 		if ctx.note then ctx.note("Tracing the pass routes") end
 		axes = passes.trace(hydrology.flood(H, g, shape.sea, shape.outlets, ctx), g, shape.cols, axes, H)
 	end
-	local corridors = passes.build(H, g, axes, relief, M.BEACH, M.PASS_FLOOR * 0.5, passRaise)
+	local corridors = passes.build(H, g, axes, relief, M.BEACH, floorHalf, passRaise)
 	local calm -- pass-floor factor per node (0 on the floor, 1 away from it), only where passes exist
 	if #corridors > 0 then
 		-- seeds on the axis; each node takes the floor height of its nearest axis point (plain distance, as for the
@@ -824,7 +830,7 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 					ps.n = id
 					ps.x[id], ps.y[id], ps.node[id] = c.x[q], c.y[q], j * w + i + 1
 					ps.raw[id] = bend == 0 and max(0, (c.z[q] - M.BEACH) / s) or unrise(max(0, c.z[q] - M.BEACH))
-					ps.off[id] = M.PASS_FLOOR * 0.5 * (1 + 0.35 * vary(c.x[q] / 900 + 40, c.y[q] / 900))
+					ps.off[id] = floorHalf * (1 + 0.35 * vary(c.x[q] / 900 + 40, c.y[q] / 900))
 				end
 			end
 		end
@@ -845,6 +851,7 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 				-- the floor stays smooth for tracks and stations; rock detail returns on the slopes
 				local c = min(1, beyond / M.PASS_CALM)
 				calm[k] = c * c * (3 - 2 * c)
+				if pv > 0 then calm[k] = calm[k] + (1 - calm[k]) * M.PASS_NATURAL_DETAIL * pv end
 				if t < H[k] then
 					H[k] = t
 					if c >= 0.3 then lowered[k] = true end
