@@ -34,6 +34,14 @@ M.GUARD = 0.4                          -- minimum height of land squares (m)
 M.DETAIL_FLOOR = 0.5                   -- m: detail and gullies never take land that was above +3 m below this
 M.TILE = 256        -- texels: the generated tileable noise textures
 M.BIG_TILE = 1024   -- texels (4 km): the textures the map reads, built from the small ones by texture bombing
+M.STEP_H = 45        -- metres: mean height of a rock step (wall + the slope above it)
+M.STEP_WALL = 0.22   -- share of a step's run taken by its wall
+M.STEP_REST = 0.35   -- slope beside the walls, share of the average (the wall takes the rest: ~4.5 x as steep)
+M.STEP_DIP = 0.05    -- dip of the beds (m per m)
+M.STEP_KEEP = 0.45   -- share of the steps that carry a wall
+M.STEP_PATCH = 450   -- metres: walls run and break off in patches about this size
+M.STEP_WL = 700      -- metres: wavelength of the step height and offset variation
+M.STEP_FROM = 25     -- metres: no rock steps below this height
 M.BOMB_CELL = 128   -- texels (512 m): bombing cell; each cell reads the small texture at its own random offset
 M.BOMB_BAND = 0.15  -- share of a cell either side of a cell border where neighbouring cells blend
 M.SHIP_BED = 2.6 -- metres: least depth of a ship channel where it runs on into shallow water
@@ -96,7 +104,8 @@ function M.bombed(t, size, seed, ctx)
 end
 
 -- rough: coarse detail factor 0..1 (landform.lua: hill country and steep ground; 0 on plains and pass floors)
-function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough)
+-- steps: coarse rock-step strength 0..1 (landform.lua, from geology; nil = none)
+function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, steps)
 	local R = floor(g.cell / 4 + 0.5)
 	local wc, hcN = g.w, g.h
 	local W0, W1, W2, W3 = {}, {}, {}, {}
@@ -128,6 +137,51 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough)
 	end
 	local tmp = rows(hc)
 	local tmpC = rows(rough)
+	-- rock steps: the smooth base surface of hard, steep rock is reshaped into walls and ledges. Within every step of
+	-- height S (STEP_H, varied by area) the height is remapped by an S-curve: flat ledges at the step edges, a wall
+	-- STEP_P times steeper than the slope in between; the average slope stays. A slow noise shifts the steps up and down,
+	-- so the walls do not follow the contour lines exactly. Applied to the base before the detail, so the texture and
+	-- the gullies run over the walls.
+	local tmpS = steps and rows(steps)
+	local stepRow = {}
+	if steps then
+		for jc = 0, hcN - 1 do
+			local any = false
+			for jj = max(0, jc - 1), min(hcN - 1, jc + 2) do
+				for ic = 0, wc - 1 do
+					if steps[jj * wc + ic + 1] > 0.01 then any = true break end
+				end
+				if any then break end
+			end
+			stepRow[jc] = any
+		end
+	end
+	local sn = steps and noise.perlin(noise.derive(seed, "rocksteps"))
+	local SH, SQ, SA, SWL = M.STEP_H, M.STEP_WALL, M.STEP_REST, M.STEP_WL
+	-- the beds dip: the steps follow a gently tilted plane (direction from the seed), so the walls cross the contour
+	-- lines at a slant instead of ringing the mountain like contour lines (first try, 2026-11-30)
+	local dipA = noise.rng(noise.derive(seed, "rockdip")):next() * 2 * math.pi
+	local dipX, dipY = M.STEP_DIP * math.cos(dipA), M.STEP_DIP * math.sin(dipA)
+	-- returns the stepped height and how much a wall is wanted here (walls break off along their run: patches)
+	local function stair(v, x, y)
+		local Sh = SH * (1 + 0.4 * sn(x / SWL, y / SWL))
+		-- (the shift varies slowly: its own gradient must stay well below the hillside's slope, else it drew rings of walls
+		-- on gentle ground)
+		local off = x * dipX + y * dipY + 0.5 * Sh * sn(x / (3 * SWL) + 17.1, y / (3 * SWL) - 9.4)
+		local u = (v + off) / Sh
+		local f = floor(u)
+		local t = u - f
+		-- the step: a wall (a share SQ of the step's run, smoothstep) on a gentler slope (SA of the average)
+		-- only some steps have a wall (by a hash of the step number): irregular spacing, mostly 1-3 steps apart
+		local hsh = (f * 0.6180339887 + 0.1234) % 1
+		if hsh > M.STEP_KEEP then return v, 0 end
+		local q = (t - 0.5 + 0.5 * SQ) / SQ
+		q = q < 0 and 0 or (q > 1 and 1 or q)
+		local gt = SA * t + (1 - SA) * q * q * (3 - 2 * q)
+		local patch = sn(x / M.STEP_PATCH + 41.3, y / M.STEP_PATCH + 7.7)
+		patch = patch < -0.05 and 0 or (patch > 0.25 and 1 or (patch + 0.05) / 0.3)
+		return (f + gt) * Sh - off, patch
+	end
 	-- coarse rows whose cubic reads any roughness; rows of plain, floodplain or sea get no detail and are skipped
 	local roughRow = {}
 	for jc = 0, hcN - 1 do
@@ -214,8 +268,16 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough)
 				if gv ~= 0 then useG = true end
 			end
 		end
+		local useS = tmpS and stepRow[jc]
 		for i = 0, Wf - 1 do
 			local v = w0 * tmp[r0 + i] + w1 * tmp[r1 + i] + w2 * tmp[r2 + i] + w3 * tmp[r3 + i]
+			if useS and v > M.STEP_FROM then
+				local sv = w0 * tmpS[r0 + i] + w1 * tmpS[r1 + i] + w2 * tmpS[r2 + i] + w3 * tmpS[r3 + i]
+				if sv > 0.01 then
+					local vs, patch = stair(v, i * 4, j * 4)
+					v = v + min(1, sv) * patch * (vs - v)
+				end
+			end
 			if v > from then
 				if useC then
 					local c = w0 * tmpC[r0 + i] + w1 * tmpC[r1 + i] + w2 * tmpC[r2 + i] + w3 * tmpC[r3 + i]

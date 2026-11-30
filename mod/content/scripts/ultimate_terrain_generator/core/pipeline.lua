@@ -72,6 +72,7 @@ M.TUNE = {
 	{ key = "gullies", max = 2 },    -- erosion: spurs and gullies down the slopes (gullies.K1, K2)
 	{ key = "geology", max = 2 },    -- rock hardness: bands and inclusions (geology.lua; PROTOTYPE M3a)
 	{ key = "foreland", max = 3 },   -- foreland ramp towards the range (landform 2c, preset.foreland)
+	{ key = "rockSteps", max = 2 },  -- rock walls and ledges in hard rock (detail.lua, needs geology)
 	{ key = "glacier", max = 2 },    -- ice-age glaciers: troughs, cirques, ridges (landform 3d, preset.glacier)
 	{ key = "coast", max = 2 },      -- coast roughness (shapes.COAST_RAG)
 	{ key = "rivers", max = 2 },     -- number of rivers (divides the drained area a river needs)
@@ -156,7 +157,7 @@ function M.run(settings, map, hooks)
 	for _, p in ipairs(rivers.oxbows(paths, lf.h, lf.kind, g, s)) do paths[#paths + 1] = p end
 	stage("landform")
 
-	local H = detail.upsample(lf.h, g, Wf, Hf, lf.kind, s, shape.preset, s.seed, ctx, lf.rough)
+	local H = detail.upsample(lf.h, g, Wf, Hf, lf.kind, s, shape.preset, s.seed, ctx, lf.rough, lf.steps)
 	stage("detail")
 	detail.carve(H, Wf, Hf, paths, ctx)
 	-- Sea Strait: the shipping lane where the strait is narrow (shapes.lua out.lanes; not a river, so not in paths): ships

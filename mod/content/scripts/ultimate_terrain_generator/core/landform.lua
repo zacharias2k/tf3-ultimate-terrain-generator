@@ -1087,6 +1087,9 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 			end
 		end
 	end
+	-- rock steps strength per node (nil without geology or with tune.rockSteps 0)
+	local steps = K and geo * (tune.rockSteps or 1) > 0 and {} or nil
+	local stepAmp = steps and geo * (tune.rockSteps or 1)
 	-- roughness for detail.lua: hill country, steep ground (valley sides, mountains), never on pass floors
 	for j = 0, h - 1 do
 		if ctx then ctx.tick() end
@@ -1100,12 +1103,21 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 				if calm then r = r * calm[k] end
 				if ice then r = r * (1 - ice[k]) end -- ice-polished trough floors and lower walls are smooth
 				rough[k] = r
+				-- rock steps (detail.lua): hard rock on steep ground breaks into walls and ledges
+				if steps then
+					local st = stepAmp * smoothstep(0.5, 0.85, K[k]) * smoothstep(0.12, 0.3, sl)
+					if calm then st = st * calm[k] end
+					if ice then st = st * (1 - 0.5 * ice[k]) end
+					steps[k] = st
+				end
 			else
 				rough[k] = 0
+				if steps then steps[k] = 0 end
 			end
 		end
 	end
 	return { h = H, kind = kind, lakes = lakes, corridors = corridors, rough = rough, sLimit = sLimit, reliefScale = s, ice = ice,
+		steps = steps,
 		lakesWanted = want }
 end
 
