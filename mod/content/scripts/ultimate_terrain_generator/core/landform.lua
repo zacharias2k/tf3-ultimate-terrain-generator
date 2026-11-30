@@ -84,6 +84,9 @@ M.LAKES_PER_WATER = { 1, 3, 5 } -- Dry, Normal, Wet (times the map type's factor
 M.LAND_SLOPE = { 0.05, 0.088, 0.125, 0.16, 0.18 }
 M.FORELAND_ROUGH = 0.7 -- surface detail on the raised foreland (share of the hill country's)
 M.FORELAND_TOP = 0.6 -- foreland ramp (preset.foreland): the range starts where the smoothed uplift reaches this share
+M.PEAK_K = 0.8      -- sharper peaks: share of a summit's height above its surroundings added (step 9)
+M.PEAK_FROM = 0.8   -- ... from this height percentile of the land
+M.PEAK_FULL = 0.97  -- ... full from this one
 M.LIFT = 0.7       -- raised ground (plateaus) at lift 1, as a share of the Relief target height
 M.PASS_FLOOR = 140 -- metres: flat floor of a pass corridor (room for a road and a double track)
 M.PASS_CALM = 120  -- metres beyond the pass floor over which the fine detail returns
@@ -990,6 +993,25 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 				if H[k] < M.LAND_MIN then H[k] = M.LAND_MIN end
 			elseif H[k] > -0.5 then
 				H[k] = -0.5
+			end
+		end
+	end
+	-- 9. sharper peaks (tune.peaks; 0 = as before): the smoothing of step 3 rounds every summit and crest. On the high
+	--    ground (above the land's PEAK_FROM height percentile, full from PEAK_FULL) whatever stands above its
+	--    surroundings (the heights minus a ~0.5 km blur, positive part only) is raised by PEAK_K x that: summits and
+	--    crests stand out, valleys and hollows are untouched (it only raises convex ground: no puddles).
+	local peaks = M.PEAK_K * (tune.peaks or 1)
+	if peaks > 0 then
+		local B = {}
+		for k = 1, n do B[k] = H[k] end
+		grid.blur(B, w, h, 4, nil, ctx)
+		grid.blur(B, w, h, 4, nil, ctx)
+		local onLandP = function(k) return kind[k] == 0 end
+		local p0 = grid.percentile(H, w, h, M.PEAK_FROM, onLandP)
+		local p1 = grid.percentile(H, w, h, M.PEAK_FULL, onLandP)
+		for k = 1, n do
+			if kind[k] == 0 and H[k] > p0 and H[k] > B[k] then
+				H[k] = H[k] + peaks * (H[k] - B[k]) * smoothstep(p0, p1, H[k])
 			end
 		end
 	end
