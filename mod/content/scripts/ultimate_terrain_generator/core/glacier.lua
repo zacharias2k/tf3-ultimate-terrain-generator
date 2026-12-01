@@ -27,6 +27,7 @@ M.MELT = 5    -- melting below the snow line: cells of area lost per node at sea
 M.FLOOR = 380  -- metres: trough floor half-width for 1 km^2 of net accumulation area (times sqrt)
 M.MAX = 900    -- metres: widest floor half-width
 M.WALL = 1.0   -- trough wall slope at the outer edge of the wall zone (45 degrees)
+M.SHOULDER = 1.6 -- (wide) the walls rise up to this x the ice depth above the floor
 M.MIN_WALL = 200 -- metres: narrowest wall zone
 M.DEPTH = 110  -- metres: ice depth above the trough floor for 1 km^2 net accumulation area (times sqrt)
 M.DMAX = 220   -- metres: deepest ice
@@ -36,7 +37,7 @@ M.FLOOR_ROUGH = 0.5 -- surface detail on trough floors (share of the hill countr
 M.RELAX = 4    -- smoothing passes of the trough floor and wall position
 M.MIN = 0.6e6 -- m^2: net accumulation area a channel needs to count as a glacier
 
-function M.carve(H, g, sea, water, channel, order, recv, glacier, ctx)
+function M.carve(H, g, sea, water, channel, order, recv, glacier, ctx, small, wide)
 	local w, h, cell = g.w, g.h, g.cell
 	local n = w * h
 	local hmin, hmax = math.huge, -math.huge
@@ -111,6 +112,14 @@ function M.carve(H, g, sea, water, channel, order, recv, glacier, ctx)
 			-- the nearest glacier is found for every node of the map, also far beyond any ice
 			local reach = 1 - smoothstep(0.75, 1, Cw[k] / max(1, M.REACH * D))
 			T[k] = (u > 0 and u < 1 and reach > 0) and H[k] + reach * (Fz[k] + D * u ^ pU - H[k]) or H[k]
+			if wide and D > 1 and reach > 0 then
+				-- (v2, wide = true: the ice also widens the valley - a flat floor out to the floor's edge, walls rising at
+				-- WALL from there, up to the shoulder SHOULDER x D above the floor. The u-remap alone only reshaped the
+				-- land within the ice's height, so troughs came out deep but narrow; owner 2026-12-01)
+				local tw = Fz[k] + M.WALL * max(0, Cw[k])
+				local wsh = 1 - smoothstep(0.7 * M.SHOULDER * D, M.SHOULDER * D, H[k] - Fz[k])
+				if tw < T[k] and wsh > 0 then T[k] = T[k] + reach * wsh * (tw - T[k]) end
+			end
 		end
 		for k = 1, n do
 			if not sea[k] and not water[k] and T[k] < H[k] - 0.01 then

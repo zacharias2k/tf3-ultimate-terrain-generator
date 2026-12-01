@@ -151,7 +151,7 @@ function M.run(H, Wf, Hf, walls, strength, seed, ctx)
 	if M.TROUGHS then
 		local Hc, sea, water, chan, ordUp = {}, {}, {}, {}, {}
 		for k = 1, n do Hc[k] = Fz[k]; sea[k] = not land(k); water[k] = false; chan[k] = land(k) end
-		glacier.carve(Hc, { w = w, h = h, cell = C }, sea, water, chan, order, recv, strength, ctx)
+		glacier.carve(Hc, { w = w, h = h, cell = C }, sea, water, chan, order, recv, strength, ctx, false, true)
 		local any = false
 		for k = 1, n do tr[k] = min(0, Hc[k] - Fz[k]); if tr[k] < -0.5 then any = true end end
 		if any then
