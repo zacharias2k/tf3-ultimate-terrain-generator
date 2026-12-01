@@ -32,7 +32,8 @@ local glacier = require "ultimate_terrain_generator::/scripts/ultimate_terrain_g
 local M = {}
 local floor, sqrt, max, min, abs = math.floor, math.sqrt, math.max, math.min, math.abs
 
-M.CELL = 32         -- metres: drainage grid
+M.CELL = 32         -- metres: drainage grid (and the troughs')
+M.TROUGHS = true    -- Glaciers v2: the troughs are ground here, late (landform's early troughs are off)
 M.ELA = nil         -- ice-age snow line: glacier.elaShare(strength), the same as the troughs
 M.HEAD_BELOW = 0.15 -- cirques sit down to this share of (top - snow line) below the snow line
 M.MIN_HIGH = 0.35   -- ... but never below this share of the highest land
@@ -141,6 +142,39 @@ function M.run(H, Wf, Hf, walls, strength, seed, ctx)
 		local c = order[q]
 		local r = recv[c]
 		if r and r > 0 then A[r] = A[r] + A[c] end
+	end
+
+	-- 1b. troughs (glacier.lua's trough, on this grid and the finished heights): the ice flows down the drainage, gains
+	--     above the snow line, melts below; where enough ice flows, the valley gets a U-shaped trough. Carved on the
+	--     filled surface (no pit is deepened), applied to the 4 m heights as a lowering only (bilinear)
+	local tr = {}
+	if M.TROUGHS then
+		local Hc, sea, water, chan, ordUp = {}, {}, {}, {}, {}
+		for k = 1, n do Hc[k] = Fz[k]; sea[k] = not land(k); water[k] = false; chan[k] = land(k) end
+		glacier.carve(Hc, { w = w, h = h, cell = C }, sea, water, chan, order, recv, strength, ctx)
+		local any = false
+		for k = 1, n do tr[k] = min(0, Hc[k] - Fz[k]); if tr[k] < -0.5 then any = true end end
+		if any then
+			for j = 0, Hf - 1 do
+				local fy = j / f
+				local jy = min(h - 2, floor(fy))
+				local ty = fy - jy
+				local row = j * Wf + 1
+				for i = 0, Wf - 1 do
+					local fx = i / f
+					local ix = min(w - 2, floor(fx))
+					local tx = fx - ix
+					local k = jy * w + ix + 1
+					local d = (tr[k] * (1 - tx) + tr[k + 1] * tx) * (1 - ty) + (tr[k + w] * (1 - tx) + tr[k + w + 1] * tx) * ty
+					if d < -0.05 then
+						local q = row + i
+						if H[q] > 0.5 then H[q] = max(min(H[q], M.KEEP), H[q] + d) end
+					end
+				end
+			end
+			-- the cirques work on the troughed land
+			for k = 1, n do if tr[k] < 0 then G[k] = G[k] + tr[k] end end
+		end
 	end
 
 	-- 2. places: the first cell down each high valley with HEAD_AREA of snow area

@@ -78,6 +78,7 @@ M.RIVER_BANK_AT = 250 -- metres: Sea Strait, beside a river in a narrows' graded
 -- the same benches around every lake and stream read as ripple rings, not as landform history.
 M.TERRACES = {}
 M.LAKE_MIN_AREA = 0.12e6 -- m^2
+M.EARLY_TROUGHS = false -- Glaciers v1: troughs in the coarse landform (v2: late, cirques.lua)
 M.LAKE_SEA_GAP = 400     -- m: lakes keep this far from the sea (else they merge with the river mouth)
 M.LAKES_PER_WATER = { 1, 3, 5 } -- Dry, Normal, Wet (times the map type's factor)
 -- relief cap per Relief: mean slope from the coast inland (small land). Middle steps 2026-10-12 (REVIEW B13): set so
@@ -455,7 +456,9 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 	--     channel, so no hollow is made (no puddles); lakes, river valleys and passes are built after this.
 	local ice -- per node 0..1: how much a glacier shaped it (for later steps)
 	local glacier = (preset.glacier or 0) * (tune.glacier or 1)
-	if glacier > 0 then
+	-- (Glaciers v2, owner 2026-12-01: the troughs are ground late, on the finished rock, with the cirques - cirques.lua;
+	--  here the massifs are not shaped yet. M.EARLY_TROUGHS = true brings back the v1 troughs)
+	if glacier > 0 and M.EARLY_TROUGHS then
 		if ctx and ctx.note then ctx.note("Grinding out the glacier troughs") end
 		ice = glaciers.carve(H, g, sea, water, channel, order, recv, glacier, ctx)
 	end
