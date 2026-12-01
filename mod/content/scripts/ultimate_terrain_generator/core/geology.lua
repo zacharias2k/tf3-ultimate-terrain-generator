@@ -12,10 +12,11 @@ HOW
   Bands: folded strata crop out parallel to the range. The top of the (smoothed) uplift U is the hard core; the band
     coordinate is the distance from it, so the bands run along every map type's mountains and repeat mirrored on both
     sides of the axis; in the foreland (low U) they fade into soft rock. A slow noise bends them, a few straight faults shift them.
+  Rock folding (tune.rockFolding): a short history of folds, faults and a dome, played backwards per node.
   Inclusions: plutons (round, very hard, 2-4 km, in the mountains), hard lenses (small, stretched along the bands,
     in soft rock) and soft pockets on the pass cols (a pass follows weak rock through the hard core).
 USE
-  shape.K, shape.phi = geology.build(shape, g, seed, ctx, chaos)   -- chaos: tune.rockChaos (0 = as before)    -- landform.lua reads it (channel and hill slopes, slope limit, rough)
+  shape.K, shape.phi = geology.build(shape, g, seed, ctx, folding)   -- folding: tune.rockFolding (0 = as before)    -- landform.lua reads it (channel and hill slopes, slope limit, rough)
 ]]
 
 local grid = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/grid.lua"
@@ -49,15 +50,22 @@ M.DIP_CORE = 0.25     -- ... near the crest (steeply folded beds: ribs across th
 M.FAULTS = 3
 M.PLUTON_AREA = 200e6  -- m^2 of map per pluton
 M.LENS_AREA = 25e6     -- m^2 of map per hard lens
-M.CHAOS_WARP = { 700, 250 }  -- Rock chaos (owner 2026-12-01, like the Tauern window map): the units are folded by
-M.CHAOS_WARP_WL = { 2200, 700 } -- shifting where each node reads the band pattern by up to this (metres) over these wavelengths ...
-M.CHAOS_BEND = { 0.5, 0.25 } -- ... and the band coordinate wanders by this (units) over the same wavelengths
-M.CHAOS_LENS = 3       -- ... and there are 1 + this x chaos times as many hard lenses, some of them long slivers
+M.EVENTS = 4          -- Rock folding (owner 2026-12-01, like the Tauern window map): deformation events at 100 % (the
+                       -- slider shows the count). Played backwards per node: where did this rock come from?
+M.FOLD_SHARE = 0.4     -- share of the events that are folds (the others are faults); from 3 events on, one dome
+M.FOLD_WL = { 1500, 4000 } -- metres: fold wavelength from .. to
+M.FOLD_A = { 250, 700 }    -- metres: fold amplitude from .. to
+M.FAULT_L = { 2500, 6500 } -- metres: fault length from .. to
+M.FAULT_D = { 300, 1000 }  -- metres: how far the far side moved
+M.FAULT_W = 25         -- metres: half-width of the fault zone (narrow: the units end abruptly)
+M.SLIVER_W = 70        -- metres: half-width of the sliver strip along a fault ...
+M.SLIVER = 0.25        -- ... where a noise along it is above this (about 40 % of its length): rock from halfway
+M.DOME_R = { 1500, 3000 } -- metres: radius of the dome (older rock in a window)
 M.POCKET = { 1400, 800 } -- metres: soft pocket on a pass col, along and across the pass
 
 local smoothstep = grid.smoothstep
 
-function M.build(shape, g, seed, ctx, chaos)
+function M.build(shape, g, seed, ctx, folding)
 	local w, h, cell = g.w, g.h, g.cell
 	local n = w * h
 	local sea, U = shape.sea, shape.U
@@ -172,20 +180,78 @@ function M.build(shape, g, seed, ctx, chaos)
 		end
 	end
 	local _, dist = grid.nearestSeed(w, h, cell, seeds, nil, ctx)
-	local CH = max(0, min(2, chaos or 0))
-	local cn = CH > 0 and noise.perlin(noise.derive(seed, "geochaos"))
+	local NE = max(0, floor(M.EVENTS * (folding or 0) + 0.5)) -- deformation events (Rock folding)
+	local EV = {}
+	if NE > 0 then
+		-- the range's direction: structure tensor of the uplift gradient (the bands run across the gradient)
+		local sxx, sxy, syy = 0, 0, 0
+		for j = 1, h - 2 do for i = 1, w - 2 do
+			local k = j * w + i + 1
+			local gx, gy = us[k + 1] - us[k - 1], us[k + w] - us[k - w]
+			sxx, sxy, syy = sxx + gx * gx, sxy + gx * gy, syy + gy * gy
+		end end
+		local ang = 0.5 * math.atan2(2 * sxy, sxx - syy) -- the strongest gradient: across the range
+		local axA, axB = -sin(ang), cos(ang)             -- along the range
+		local er = noise.rng(noise.derive(seed, "rockfolding"))
+		local W, Hm = w * cell, h * cell
+		local function dir(spread) local a = math.atan2(axB, axA) + (er:next() * 2 - 1) * spread; return cos(a), sin(a) end
+		local function lerp(t) return t[1] + (t[2] - t[1]) * er:next() end
+		local nF = max(1, floor(NE * M.FOLD_SHARE + 0.5))
+		for e = 1, NE do
+			if e <= nF then -- fold: the bands bend in waves; the first fold along the range, later ones at an angle refold it
+				local ax, ay = dir(e == 1 and 0.15 or 0.8)
+				EV[#EV + 1] = { kind = "fold", ax = ax, ay = ay, lam = lerp(M.FOLD_WL), A = lerp(M.FOLD_A), ph = er:next() * 2 * math.pi }
+			else -- fault: a curved line of limited length; the far side moved along and across it, a sliver strip on it
+				local tx, ty = dir(0.35)
+				local L = lerp(M.FAULT_L)
+				EV[#EV + 1] = { kind = "fault", cx = W * (0.15 + 0.7 * er:next()), cy = Hm * (0.15 + 0.7 * er:next()), tx = tx, ty = ty,
+					L = L, curv = (er:next() * 2 - 1) * 0.25, d = lerp(M.FAULT_D), across = 0.3 + 0.5 * er:next(), gate = er:next() * 1000 }
+			end
+		end
+		for e = #EV, 2, -1 do local q = er:int(1, e); EV[e], EV[q] = EV[q], EV[e] end -- folds and faults in random order
+		if NE >= 3 then
+			EV[#EV + 1] = { kind = "dome", cx = W * (0.3 + 0.4 * er:next()), cy = Hm * (0.3 + 0.4 * er:next()), R = lerp(M.DOME_R), D = 1.2 }
+		end
+	end
+	local gate = NE > 0 and noise.perlin(noise.derive(seed, "rockfolding slivers"))
+	local function backward(x, y) -- position before all events (latest first), and the domes' lift (band units)
+		local lift = 0
+		for e = #EV, 1, -1 do
+			local v = EV[e]
+			if v.kind == "fold" then
+				local dsp = v.A * sin(2 * math.pi * (x * v.ax + y * v.ay) / v.lam + v.ph)
+				x, y = x - v.ay * dsp, y + v.ax * dsp
+			elseif v.kind == "fault" then
+				local dx, dy = x - v.cx, y - v.cy
+				local u = dx * v.tx + dy * v.ty
+				local fade = 1 - smoothstep(0.35 * v.L, 0.5 * v.L, abs(u))
+				if fade > 0 then
+					local sd = -dx * v.ty + dy * v.tx - v.curv * u * u / v.L
+					local side = smoothstep(-M.FAULT_W, M.FAULT_W, sd)
+					-- slivers: in pieces along the fault, a strip of rock from halfway (dragged along, caught between)
+					if abs(sd) < M.SLIVER_W and gate(u / 400 + v.gate, v.gate) > M.SLIVER then side = 0.5 end
+					local m = v.d * side * fade
+					x = x - m * (v.tx * (1 - v.across) - v.ty * v.across)
+					y = y - m * (v.ty * (1 - v.across) + v.tx * v.across)
+				end
+			else
+				local dx, dy = x - v.cx, y - v.cy
+				lift = lift + v.D * exp(-(dx * dx + dy * dy) / (v.R * v.R))
+			end
+		end
+		return x, y, lift
+	end
 	local K, PHI = {}, {}
 	for k = 1, n do
 		if ctx and k % 4096 == 0 then ctx.tick() end
 		local x, y = ((k - 1) % w) * cell, floor((k - 1) / w) * cell
 		local tk = t[k]
 		local dk = dist[k]
-		if CH > 0 then -- folded: read the distance a little elsewhere (bilinear), so the boundaries swirl and interfinger
-			local wx = CH * (M.CHAOS_WARP[1] * cn(x / M.CHAOS_WARP_WL[1], y / M.CHAOS_WARP_WL[1])
-				+ M.CHAOS_WARP[2] * cn(x / M.CHAOS_WARP_WL[2] + 3.7, y / M.CHAOS_WARP_WL[2] - 1.9))
-			local wy = CH * (M.CHAOS_WARP[1] * cn(x / M.CHAOS_WARP_WL[1] - 8.3, y / M.CHAOS_WARP_WL[1] + 2.2)
-				+ M.CHAOS_WARP[2] * cn(x / M.CHAOS_WARP_WL[2] + 6.1, y / M.CHAOS_WARP_WL[2] + 7.7))
-			local fx, fy = max(0, min(w - 1.001, (x + wx) / cell)), max(0, min(h - 1.001, (y + wy) / cell))
+		local lift = 0
+		if NE > 0 then -- read the distance where this rock came from (bilinear)
+			local ox, oy
+			ox, oy, lift = backward(x, y)
+			local fx, fy = max(0, min(w - 1.001, ox / cell)), max(0, min(h - 1.001, oy / cell))
 			local ix, iy = floor(fx), floor(fy)
 			local tx, ty = fx - ix, fy - iy
 			local q = iy * w + ix + 1
@@ -194,10 +260,7 @@ function M.build(shape, g, seed, ctx, chaos)
 			dk = (d00 * (1 - tx) + d10 * tx) * (1 - ty) + (d01 * (1 - tx) + d11 * tx) * ty
 		end
 		local b = min(dk, 1e7) / M.UNIT + M.BEND * noise.fbm(pn, x / M.BEND_WL, y / M.BEND_WL, 3, 0.5)
-		if CH > 0 then
-			b = b + CH * (M.CHAOS_BEND[1] * cn(x / M.CHAOS_WARP_WL[1] + 11.3, y / M.CHAOS_WARP_WL[1] - 4.1)
-				+ M.CHAOS_BEND[2] * cn(x / M.CHAOS_WARP_WL[2] - 2.9, y / M.CHAOS_WARP_WL[2] + 9.4))
-		end
+		b = b - lift
 		for _, f in ipairs(faults) do
 			if (x - f.x) * f.s - (y - f.y) * f.c > 0 then b = b + f.off end
 		end
@@ -258,19 +321,6 @@ function M.build(shape, g, seed, ctx, chaos)
 			local ax, ay = alongAt(k)
 			ellipse(((k - 1) % w) * cell, floor((k - 1) / w) * cell, 500 + 600 * r:next(), 250 + 200 * r:next(), ax, ay,
 				function(q, m) K[q] = max(K[q], K[q] + (0.85 - K[q]) * m) end)
-		end
-	end
-	-- Rock chaos: more hard lenses, some of them long slivers along the bands (drawn after the others: chaos 0 leaves
-	-- the random sequence and so the map as before)
-	if CH > 0 then
-		for _ = 1, floor(area / M.LENS_AREA * M.CHAOS_LENS * CH + 0.5) do
-			local k = pick(function(k) return K[k] < 0.5 end, 50)
-			if k then
-				local ax, ay = alongAt(k)
-				local long = 1 + 3 * r:next() ^ 2
-				ellipse(((k - 1) % w) * cell, floor((k - 1) / w) * cell, (250 + 400 * r:next()) * long, 120 + 150 * r:next(), ax, ay,
-					function(q, m) K[q] = max(K[q], K[q] + (0.85 - K[q]) * m) end)
-			end
 		end
 	end
 	-- soft pockets on the pass cols (the highest uplift along each pass axis)

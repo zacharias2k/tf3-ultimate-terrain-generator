@@ -359,7 +359,7 @@ local TUNE_LABELS = {
 	geology = "Rock layers",
 	rockSteps = "Rock walls",
 	strata = "Rock beds",
-	rockChaos = "Rock chaos",
+	rockFolding = "Rock folding",
 	talus = "Scree",
 	glacier = "Glaciers",
 	passHeight = "Pass height",
@@ -393,7 +393,7 @@ local TUNE_TIPS = {
 	runnels = "Runnels and sharp ribs straight down the steep rock walls, 10 - 30 m apart, as on fluted limestone. Needs Rock layers. 0 % keeps the walls as shaped; raise it for deeper runnels.",
 	geology = "Hard and soft rock in bands along the mountains. Hard rock stands as steep ribs, peaks and massifs; soft rock is worn down into wide, gentle valleys; the passes cross weaker rock. 0 % gives uniform rock (the map as before); raise it for a stronger contrast between ridges and valleys. Prototype.",
 	rockSteps = "Steep rock walls where a hard rock layer lies above softer rock on a mountainside, tens of metres high, running along the layer and breaking off; gullies cut through them. Needs Rock layers above 0 %. 0 % gives no walls; raise it for more and higher walls. Pass floors stay free. Prototype.",
-	rockChaos = "How folded and mixed the rock is: the hard and soft rock units swirl and interfinger instead of running as clean bands, with more hard lenses and long slivers; the rock beds wiggle and mix on a smaller scale too. Needs Rock layers. 0 % gives clean bands (the map as before); raise it for more chaotic rock.",
+	rockFolding = "How many times the rock was folded and faulted: each event bends the rock units, shifts them along a fault (with slivers caught on it) or, from three events on, lifts a dome; later events fold the earlier ones, so the units swirl, interfinger and break off like on a geological map of the Alps. The rock beds wiggle and mix on a smaller scale too. Needs Rock layers. 0 gives clean bands (the map as before).",
 	strata = "Layers of rock on the steep slopes: hard beds stand as low walls and ledges, soft beds between them weather back, so the mountainsides show bands like real sedimentary rock; the walls break along vertical cracks (joints), and the beds thin, thicken and wedge out sideways. 0 % gives the walls alone. Mountain Range with Passes only.",
 	talus = "Slopes of fallen rock piled up at the foot of the rock walls, at the steep angle loose stones settle at. They soften the bottom of the walls into aprons. Needs Rock walls. 0 % gives bare walls down to the ground; raise it for scree reaching higher up the walls. Prototype.",
 	glacier = "Ice-age glaciers in the high mountains: they widened the upper valleys into broad troughs with flat, smooth floors and steep walls, and left sharp ridges between them. Only removes rock, never adds; the rivers and passes stay as they are. 0 % gives the valleys as rivers alone carve them; raise it for wider troughs. Mountain Range with Passes only.",
@@ -1696,7 +1696,7 @@ local StudioPanel = react.RegisterRecipe("UtgStudioPanel", function(params)
 			items[#items + 1] = styled("utg-field", H, {
 				label(TUNE_LABELS[key] or key, "utg-label-wide", tip),
 				-- (a count slider, e.count: whole steps, shown as the count; the value is still a multiplier)
-				builtin.Slider{ meta = { class = "utg-slider", tooltip = tip }, min = e.count and math.floor(100 / e.count) or 0,
+				builtin.Slider{ meta = { class = "utg-slider", tooltip = tip }, min = (e.count and not e.zero) and math.floor(100 / e.count) or 0,
 					max = maxPct, step = e.count and math.floor(100 / e.count) or 5, pageStep = e.count and math.floor(100 / e.count) or 25,
 					value = st.tune[key], onValueChange = function(v) st.tune[key] = v; changed() end },
 				builtin.TextView{ meta = { class = "utg-value, font-scale-body" },

@@ -267,9 +267,9 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 	local tn = settings.tune or {}
 	-- follows Rock beds (no slider of its own; owner 2026-12-01): Rock beds 100 % gives 2, the look tested; capped at 2
 	local BV = strata and min(2, 2 * (tn.bedThickness or 1) * (tn.strata or 1)) or 0
-	-- small-scale chaos (tune.rockChaos, slider Rock chaos): the beds' offset wanders up and down by STRATA_CHAOS metres
+	-- small-scale chaos (tune.rockFolding, slider Rock folding): the beds' offset wanders up and down by STRATA_CHAOS metres
 	-- over STRATA_CHAOS_WL, so band boundaries wiggle and interfinger instead of running as clean lines
-	local CH = strata and (tn.rockChaos or 1) or 0
+	local CH = strata and min(2, tn.rockFolding or 1) or 0
 	local cn = CH > 0 and noise.perlin(noise.derive(seed, "strata chaos"))
 	local vcache = {}
 	local vn = BV > 0 and noise.perlin(noise.derive(seed, "strata thickness"))
