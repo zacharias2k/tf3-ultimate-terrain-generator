@@ -1798,7 +1798,7 @@ return {
 				params = { 
 					dither = true,
 					key = "utg_high_scree",
-					materialType = "::/terrain/materials/scree/scree.tmat",
+					materialType = "::/terrain/materials/sand_red_01/sand_red_01.tmat",
 					order = 2200,
 				},
 				position = { 0.26, -0.17, },
