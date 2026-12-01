@@ -1,6 +1,6 @@
 function data()
 return {
-	climate = "::/climates/utg_alpine/utg_alpine.clima",
+	climate = "utg_alpine.clima",
 	desc = {
 		cargoTypeSet = {
 			cargoClassesExcluded = { },

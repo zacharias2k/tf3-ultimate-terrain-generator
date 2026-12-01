@@ -1,7 +1,7 @@
 function data()
 return { 
 		nodeTree = "utg_alpine_gen.tree",
-		climate = "::/climates/utg_alpine/utg_alpine.clima",
+		climate = "utg_alpine.clima",
 		desc = { 
 			cargoTypeSet = { 
 				cargoClassesExcluded = { },
