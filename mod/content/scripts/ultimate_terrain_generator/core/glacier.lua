@@ -13,7 +13,11 @@ local M = {}
 local sqrt, floor, min, max = math.sqrt, math.floor, math.min, math.max
 local smoothstep = grid.smoothstep
 
-M.ELA = 0.85    -- ice-age snow line: height percentile of the land (3d)
+M.ELA = 0.85    -- ice-age snow line: height percentile of the land (3d) at the weakest ice age ...
+M.ELA_DROP = 0.2 -- ... lowered by this per unit of Glaciers (100 %: 0.65, 200 %: 0.45). Glaciers v2 (owner 2026-12-01):
+                 -- the slider is the strength of the ice age; a high snow line gave ice only on the summits, and on
+                 -- maps up to about 10 km no glacier at all
+function M.elaShare(strength) return max(0.3, M.ELA - M.ELA_DROP * (strength or 1)) end
 M.MELT = 5    -- melting below the snow line: cells of area lost per node at sea level (tongue length)
 M.FLOOR = 380  -- metres: trough floor half-width for 1 km^2 of net accumulation area (times sqrt)
 M.MAX = 900    -- metres: widest floor half-width
@@ -36,7 +40,7 @@ function M.carve(H, g, sea, water, channel, order, recv, glacier, ctx)
 	end
 	-- the snow line as a height percentile of the land (not a share of the span: a raised foreland would pull it down
 	-- and fill the foreland valleys with ice)
-	local ela = grid.percentile(H, w, h, M.ELA, function(k) return not sea[k] and not water[k] end)
+	local ela = grid.percentile(H, w, h, M.elaShare(glacier), function(k) return not sea[k] and not water[k] end)
 	local range = max(hmax - ela, 1)
 	local Q, area = {}, cell * cell
 	for k = 1, n do Q[k] = 0 end
@@ -58,11 +62,11 @@ function M.carve(H, g, sea, water, channel, order, recv, glacier, ctx)
 		-- (river nodes too: a trough floor lies at the river, else the river cut a gorge into it later)
 		if channel[k] and Q[k] >= M.MIN then
 			local id = seeds.n + 1
-			local half = min(M.MAX, M.FLOOR * sqrt(Q[k] / 1e6)) * glacier
+			local half = min(M.MAX, M.FLOOR * sqrt(Q[k] / 1e6)) * min(1, glacier) -- (v2: above 100 % only the snow line sinks; both together doubled the effect)
 			seeds.n, seeds.node[id], seeds.z[id], seeds.half[id] = id, k, H[k], half
 			seeds.x[id], seeds.y[id] = ((k - 1) % w) * cell, floor((k - 1) / w) * cell
 			seeds.L[id] = max(M.MIN_WALL, 1.5 * half) -- wall zone
-			seeds.D[id] = min(M.DMAX, M.DEPTH * sqrt(Q[k] / 1e6)) * glacier
+			seeds.D[id] = min(M.DMAX, M.DEPTH * sqrt(Q[k] / 1e6)) * min(1, glacier)
 		end
 	end
 	local ice = {}

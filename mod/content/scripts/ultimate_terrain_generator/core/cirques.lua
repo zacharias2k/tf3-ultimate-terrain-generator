@@ -27,13 +27,15 @@ USE
 
 local grid = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/grid.lua"
 local noise = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/noise.lua"
+local glacier = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/glacier.lua"
 
 local M = {}
 local floor, sqrt, max, min, abs = math.floor, math.sqrt, math.max, math.min, math.abs
 
 M.CELL = 32         -- metres: drainage grid
-M.ELA = 0.85        -- ice-age snow line: height percentile of the land
+M.ELA = nil         -- ice-age snow line: glacier.elaShare(strength), the same as the troughs
 M.HEAD_BELOW = 0.15 -- cirques sit down to this share of (top - snow line) below the snow line
+M.MIN_HIGH = 0.35   -- ... but never below this share of the highest land
 M.HEAD_AREA = 0.06e6 -- m^2 of snow area a valley has gathered where its cirque sits
 M.R_K = 0.6         -- cirque radius: this x sqrt(snow area) ...
 M.R_MIN = 150       -- ... from (metres)
@@ -52,6 +54,7 @@ M.RIDGE = 0.03      -- cells more convex than this per metre of radius are not c
 M.OUT = 1.5         -- outflow trough: this x the radius long ...
 M.OUT_W = 0.35      -- ... this x the radius half-wide ...
 M.OUT_D = 0.12      -- ... and this x the radius deep at the outlet (x strength), fading out
+M.KEEP = 5          -- metres: nothing is carved below this (no puddles by the water)
 M.WALL_DROP = 8     -- metres: cells lowered this much on ground steeper than WALL_SLOPE feed the scree
 M.WALL_SLOPE = 1.0
 
@@ -96,11 +99,12 @@ function M.run(H, Wf, Hf, walls, strength, seed, ctx)
 		for i = 0, w - 1 do G[j * w + i + 1] = H[row + min(Wf - 1, i * f)] end
 	end
 	local function land(k) return G[k] > 0.5 end
-	local ela = grid.percentile(G, w, h, M.ELA, land)
+	local ela = grid.percentile(G, w, h, glacier.elaShare(strength), land)
 	local top = -math.huge
 	for k = 1, n do if land(k) then top = max(top, G[k]) end end
 	if top <= ela then return end
-	local floorLine = ela - M.HEAD_BELOW * (top - ela)
+	local floorLine = max(ela - M.HEAD_BELOW * (top - ela), M.MIN_HIGH * top) -- (a strong ice age's snow line lies
+	-- low; cirques by the coast dug puddles)
 
 	-- 1. drainage: priority flood from the map edge and the water
 	local Fz, recv, done, order = {}, {}, {}, {}
@@ -233,7 +237,7 @@ function M.run(H, Wf, Hf, walls, strength, seed, ctx)
 		end
 		for k, d in pairs(dH) do
 			if not H0[k] then H0[k] = H[k] end
-			H[k] = H[k] - d
+			H[k] = max(min(H[k], M.KEEP), H[k] - d) -- never down to the water
 		end
 		for _, c in ipairs(cs) do -- the back wall eats back, but not past the ridge
 			local nx, ny = c.x - c.dx * M.RETREAT * c.R, c.y - c.dy * M.RETREAT * c.R
@@ -265,7 +269,7 @@ function M.run(H, Wf, Hf, walls, strength, seed, ctx)
 							local dz = dep * fo * (1 - qq * qq)
 							if not H0[k] then H0[k] = H[k] end
 							-- (deepest along the path; a node passed twice is not lowered twice)
-							if H0[k] - H[k] < dz then H[k] = H0[k] - dz end
+							if H0[k] - H[k] < dz then H[k] = max(min(H[k], M.KEEP), H0[k] - dz) end
 						end
 					end
 				end
