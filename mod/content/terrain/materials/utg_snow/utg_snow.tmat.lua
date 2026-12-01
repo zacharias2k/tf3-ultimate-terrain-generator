@@ -10,9 +10,9 @@ return {
 	overlayTexture = "::/terrain/materials/shared/tex/overlay_0.dds",
 	desc = _("Paint the ground with the materials brush."),
 
-	detailSize = 1 / 48,
+	detailSize = 1 / 128,
 	overlaySize = 0.0015,
-	overlayStrength = 0.15,
+	overlayStrength = 0.3,
 
 	categories = {"misc"},
 	order = 801,
