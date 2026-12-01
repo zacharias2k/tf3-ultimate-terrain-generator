@@ -10,7 +10,7 @@ HOW
   averaged along the local fall line over +-REACH metres (line integral convolution): streaks that follow the slope.
   A second, coarser set of streaks (the same lattice read COARSE times larger) adds a few wide couloirs, and broad
   patches (PATCH_WL) flute some walls deeply and others hardly, so the runnels are not evenly spaced.
-  The streaks are shaped into narrow V runnels with broad rounded ribs between and cut DEPTH metres (times the slider, harder rock deeper)
+  The streaks are folded into sharp V runnels and sharp ribs, roughened by an unaveraged finer lattice, and cut DEPTH metres (times the slider, harder rock deeper)
   into the wall. The mean is about zero, so the wall keeps its height; nothing runs after it that smooths.
 USE (pipeline, after rockerosion.run, before detail.talus)
   runnels.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win)   -- strength 0: returns at once, heights untouched
@@ -24,13 +24,14 @@ local smoothstep = grid.smoothstep
 
 M.SPACING = 12      -- metres: lattice spacing (runnels come out 12 - 30 m apart)
 M.PERIOD = 512      -- lattice nodes per side (6 km tile; the fall line turns, so the repeat does not show)
-M.REACH = 6         -- steps of 4 m either way along the fall line (+-24 m)
+M.REACH = 4         -- steps of 4 m either way along the fall line (+-16 m; 6 gave smooth, even streaks)
 M.DEPTH = 8         -- metres at 100 % (4 until 2026-12-01: too gentle in the game, 200 % looked right)
 M.SLOPE0 = 0.7      -- m/m: walls start here (35 degrees) ...
 M.SLOPE1 = 1.2      -- ... and are fully fluted from here (50 degrees)
 M.GAIN = 2.2        -- scales the averaged noise back to about -1 .. 1
 M.COARSE = 3        -- a second, coarser set of streaks (SPACING x this) for a few wide couloirs ...
 M.COARSE_W = 1.4    -- ... weighted this much against the fine ones (irregular spacing)
+M.ROUGH = 0.35      -- share of rough breaks (lattice at SPACING x 0.6 = 7 m, not averaged)
 M.PATCH_WL = 300    -- metres: wavelength of the broad patches where the walls are fluted strongly or hardly at all
 
 
@@ -102,10 +103,11 @@ function M.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win)
 						v = max(-1, min(1, (v + CW * c) * gain / (1 + CW) * 2.2))
 						-- some walls deeply fluted, others hardly (0.3 .. 1.3)
 						local pa = 0.8 + 0.5 * max(-1, min(1, patch(x / M.PATCH_WL, y / M.PATCH_WL) * 2))
-						-- narrow V runnels where the streaks cross zero, broad rounded ribs between (mean about zero;
-						-- the other way round, sharp ribs and open runnels, looked like veins on the wall: owner 2026-12-01)
-						local r = 1 - abs(v)
-						local shape = (0.33 - r * r) * 1.5
+						-- folded twice: sharp V runnels and sharp ribs, both straight-sided (a rounded profile looked
+						-- like a cartoon; sharp ribs alone with open runnels looked like veins: owner 2026-12-01). Mean 0.
+						local shape = 1 - 4 * abs(abs(v) - 0.5)
+						-- rough breaks along the runnels: a fine lattice read straight (no fall-line average)
+						shape = 0.65 * (shape + M.ROUGH * lat(x / 0.6 + 4111, y / 0.6 + 2237))
 						local kh = Kc and coarse(Kc, x, y) or 1
 						dH[k] = D * w * pa * (0.6 + 0.4 * kh) * shape
 					end
