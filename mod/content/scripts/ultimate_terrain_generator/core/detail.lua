@@ -42,6 +42,13 @@ M.STRATA_FOLD = 60     -- metres: up and down of the beds by a slow fold
 M.STRATA_FOLD_WL = 2500
 M.STRATA_FACIES = 0.55 -- how much of a hard bed is hard along its run (higher: longer walls)
 M.STRATA_FACIES_WL = 4000-- metres: a hard bed changes along its run over this distance
+M.STRATA_VAR = 0.6    -- bed thickness variation (tune.bedThickness, owner 2026-12-01): amplitude per unit of the slider ...
+M.STRATA_VAR_L = { 180, 470 } -- ... of two vertical waves (metres of the bed pile) that squeeze and stretch the beds ...
+M.STRATA_VAR_WL = { 450, 800 }
+M.STRATA_VAR_RUN = 150  -- metres: with bed thickness a bed pair pushes the ground at most 5 m + slope x this
+M.STRATA_VAR_FLOOR = 3    -- metres: with bed thickness, ground is not pushed below this (or below where it was)
+M.STRATA_CHAOS = { 14, 22 }     -- metres (x2 in noise units ~ +-0.7): small-scale wander of the beds' offset ...
+M.STRATA_CHAOS_WL = { 90, 220 } -- ... over these wavelengths (bed chaos, owner 2026-12-01) -- ... each changing sideways over this distance: beds thin, thicken and wedge out
 M.WALL_K = 0.55      -- rock walls: hardness of the boundary they stand on (hard rock above, softer below)
 M.WALL_EDGE = 0.025  -- hardness either side of WALL_K over which the wall rises (~10-20 m wide)
 M.WALL_BACK = 0.3    -- hardness beyond the wall over which its raise fades out uphill
@@ -254,6 +261,54 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 		scache[jt - 3] = nil
 		return rr
 	end
+	--[[ Bed thickness variation: the pile of beds is mapped to heights by g(s) = s + sum A_k * L_k / 2pi * sin(2pi s / L_k
+	  + phase_k), with A_k changing sideways (|A_1| + |A_2| < 1, so g rises everywhere: beds never cross). Where g' is
+	  small a bed is thin, down to a tenth of its thickness (wedging out); where it is large, thick. 0 %: g(s) = s. ]]
+	local tn = settings.tune or {}
+	-- follows Rock beds (no slider of its own; owner 2026-12-01): Rock beds 100 % gives 2, the look tested; capped at 2
+	local BV = strata and min(2, 2 * (tn.bedThickness or 1) * (tn.strata or 1)) or 0
+	-- small-scale chaos (tune.bedChaos, follows Rock beds): the beds' offset wanders up and down by STRATA_CHAOS metres
+	-- over STRATA_CHAOS_WL, so band boundaries wiggle and interfinger instead of running as clean lines
+	local CH = strata and min(2, 2 * (tn.bedChaos or 1) * (tn.strata or 1)) / 2 or 0
+	local cn = CH > 0 and noise.perlin(noise.derive(seed, "strata chaos"))
+	local vcache = {}
+	local vn = BV > 0 and noise.perlin(noise.derive(seed, "strata thickness"))
+	local VPH = { 0, 0 }
+	if BV > 0 then
+		local r = noise.rng(noise.derive(seed, "strata thickness phase"))
+		VPH = { r:next() * 2 * math.pi, r:next() * 2 * math.pi }
+	end
+	local function varNoise(jt) -- per 16 m row: A_1, A_2
+		local rr = vcache[jt]
+		if rr then return rr end
+		rr = {}
+		local y = jt * 16
+		for it = 0, floor((Wf - 1) / 4) + 2 do
+			local x = it * 16
+			for k = 1, 2 do
+				local wl = M.STRATA_VAR_WL[k]
+				rr[2 * it + k] = max(-0.47, min(0.47, M.STRATA_VAR * BV * 1.5 * vn(x / wl + 7.7 * k, y / wl - 3.1 * k)))
+			end
+		end
+		vcache[jt] = rr
+		vcache[jt - 3] = nil
+		return rr
+	end
+	local TWO_PI = 2 * math.pi
+	local VL1, VL2 = M.STRATA_VAR_L[1], M.STRATA_VAR_L[2]
+	local function gv(z, a1, a2) -- pile metres -> height metres
+		return z + a1 * VL1 / TWO_PI * math.sin(TWO_PI * z / VL1 + VPH[1]) + a2 * VL2 / TWO_PI * math.sin(TWO_PI * z / VL2 + VPH[2])
+	end
+	local GMAX = 0.47 * (VL1 + VL2) / TWO_PI + 1 -- g(z) - z never exceeds this
+	local function gvInv(u, a1, a2) -- height -> pile metres. Bisection: g rises everywhere, |g(z) - z| < GMAX. (Newton
+		-- from z = u overshot where g' is small, found the wrong bed, and its pair pushed the ground 70 m: trenches)
+		local lo, hi = u - GMAX, u + GMAX
+		for _ = 1, 16 do
+			local mid = 0.5 * (lo + hi)
+			if gv(mid, a1, a2) < u then lo = mid else hi = mid end
+		end
+		return 0.5 * (lo + hi)
+	end
 	local SF, Z0 = M.STRATA_FROM, M.STRATA_TO
 	-- coarse rows whose cubic reads any roughness; rows of plain, floodplain or sea get no detail and are skipped
 	local roughRow = {}
@@ -349,6 +404,11 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 		-- the beds' smooth inputs (strength, offset, facies, slope) every 16 m along the row, read linearly in between:
 		-- evaluating the cubics per 4 m node cost a third of the beds' time; the bed boundaries stay per node and sharp
 		local ST, OF, FA, SB
+		local vA, vB, vfy
+		if useT and BV > 0 then
+			local jt = floor(j / 4)
+			vA, vB, vfy = varNoise(jt), varNoise(jt + 1), (j % 4) / 4
+		end
 		if useT then
 			local jt = floor(j / 4)
 			local tA, tB = strataNoise(jt), strataNoise(jt + 1)
@@ -364,6 +424,11 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 				-- the beds' offset: folded up near the crest, flat in the foreland (geology phi), plus a slow wave
 				OF[it] = fold + (tmpP and (w0 * tmpP[r0 + i] + w1 * tmpP[r1 + i] + w2 * tmpP[r2 + i] + w3 * tmpP[r3 + i])
 					or (i * 4 * sdx + j * 4 * sdy))
+				if CH > 0 then
+					local x, y = i * 4, j * 4
+					OF[it] = OF[it] + CH * (M.STRATA_CHAOS[1] * cn(x / M.STRATA_CHAOS_WL[1], y / M.STRATA_CHAOS_WL[1])
+						+ M.STRATA_CHAOS[2] * cn(x / M.STRATA_CHAOS_WL[2] + 5.3, y / M.STRATA_CHAOS_WL[2] - 9.1))
+				end
 				SB[it] = tmpTS and max(0.03, w0 * tmpTS[r0 + i] + w1 * tmpTS[r1 + i] + w2 * tmpTS[r2 + i] + w3 * tmpTS[r3 + i]) or 0.03
 			end
 		end
@@ -384,9 +449,17 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 					local fac = FA[it] + (FA[it + 1] - FA[it]) * fx
 					local off = OF[it] + (OF[it + 1] - OF[it]) * fx
 					local u = v + off
-					if u > SF and u < Z0 - 1 then
-						local b = beds[bedAt[floor(u - SF)]]
-						if b.z1 <= u and beds[b.id + 1] then b = beds[b.id + 1] end
+					-- the pile coordinate (equal to u without bed thickness variation)
+					local zs, a1, a2 = u, 0, 0
+					if vA then
+						local p = 2 * it + 1
+						a1 = (vA[p] * (1 - fx) + vA[p + 2] * fx) * (1 - vfy) + (vB[p] * (1 - fx) + vB[p + 2] * fx) * vfy
+						a2 = (vA[p + 1] * (1 - fx) + vA[p + 3] * fx) * (1 - vfy) + (vB[p + 1] * (1 - fx) + vB[p + 3] * fx) * vfy
+						zs = gvInv(u, a1, a2)
+					end
+					if zs > SF and zs < Z0 - 1 then
+						local b = beds[bedAt[floor(zs - SF)]]
+						if b.z1 <= zs and beds[b.id + 1] then b = beds[b.id + 1] end
 						-- the pair: a hard bed and the bed below it (the wall stands on the softer bed's band)
 						local hb, lb
 						if b.hard > 0 then hb, lb = b, beds[b.id - 1] else hb, lb = beds[b.id + 1], b end
@@ -395,8 +468,7 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 							local hf = hb.hard * min(1, max(0, (fac + M.STRATA_FACIES - 0.35 * ((hb.id * 0.618) % 1)) * 3))
 							if hf > 0 then
 								local z0, z1, z2 = lb.z0, lb.z1, hb.z1
-								-- the wall rises at STRATA_WALL (an absolute slope: walls stand on gentle hillsides too); the soft
-								-- band below takes the rest of the pair's run. hf 0: unchanged (no seam)
+								if vA then z0, z1, z2 = gv(z0, a1, a2), gv(z1, a1, a2), gv(z2, a1, a2) end
 								local sb = SB[it] + (SB[it + 1] - SB[it]) * fx
 								local fw = min(0.95, ((z2 - z1) / M.STRATA_WALL) / ((z2 - z0) / sb)) -- the wall's share of the run
 								local fs0 = (z1 - z0) / (z2 - z0) -- the soft bed's share now
@@ -404,7 +476,17 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 								local t = (u - z0) / (z2 - z0) -- position along the pair, as the hillside has it now
 								local ul
 								if t < fs then ul = z0 + (z1 - z0) * t / fs else ul = z1 + (z2 - z1) * (t - fs) / (1 - fs) end
-								v = v + min(1, st) * (ul - u)
+								local d = ul - u
+								if vA then
+									-- with bed thickness the bed boundaries rise and fall sideways, so on gentle ground they cross it
+									-- in closed loops, and the pair pushed the ground inside down by a whole hard bed: arc-shaped
+									-- trenches 60 - 100 m deep (owner 2026-12-01). The push is capped by the hillside's slope.
+									local lim = 5 + sb * M.STRATA_VAR_RUN
+									d = max(-lim, min(lim, d))
+									-- and never down to the water line (it left small puddles by the coast)
+									if d < 0 then d = max(d, (min(v, M.STRATA_VAR_FLOOR) - v) / max(0.01, min(1, st))) end
+								end
+								v = v + min(1, st) * d
 							end
 						end
 					end
