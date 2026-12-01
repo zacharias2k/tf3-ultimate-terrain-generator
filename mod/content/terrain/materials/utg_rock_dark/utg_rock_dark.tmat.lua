@@ -8,8 +8,8 @@ return {
 	overlayTexture = "ultimate_terrain_generator::/terrain/materials/utg_rock_light/tex/utg_rock_overlay.dds",
 	desc = _("Paint the ground with the materials brush."),
 	detailSize = 1 / 20,
-	overlaySize = 0.002,
-	overlayStrength = 0.45,
+	overlaySize = 0.000667,
+	overlayStrength = 0.6,
 	categories = {"rock"},
 	order = 156,
 	categoryList = {

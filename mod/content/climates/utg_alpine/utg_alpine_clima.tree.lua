@@ -1391,7 +1391,7 @@ return {
 				},
 				layerType = "map_clamp_map",
 				name = "utg snow slope cut",
-				params = { clamp = true, from_x = 1.5, from_y = 3, to_x = 1, to_y = 0, },
+				params = { clamp = true, from_x = 0.5, from_y = 1, to_x = 1, to_y = 0, },
 				position = { 0.09, -0.12, },
 			},
 			{ 

@@ -56,8 +56,8 @@ return {
 		},
 		[ "terrain/materials/utg_rock_light/tex/utg_rock_overlay.dds" ] = { 
 			channels = 4,
-			extent = { 1024, 1024, },
-			numMipmaps = 11,
+			extent = { 2048, 2048, },
+			numMipmaps = 12,
 			numStrippedMipmaps = 0,
 		},
 		[ "terrain/materials/utg_rock_light/utg_rock_light@2x.tga" ] = { 
