@@ -199,6 +199,16 @@ function M.run(H, Wf, Hf, walls, strength, seed, ctx)
 					end
 				end
 			end
+			-- the ice ground away the rock walls on the trough floor: no scree from them (their cones piled up as humps in
+			-- the middle of the troughs; owner 2026-12-01)
+			if walls and walls.h then
+				local WH, ww, wh = walls.h, walls.w, walls.hgt
+				for wk in pairs(WH) do
+					local i, j = ((wk - 1) % ww) * 16, floor((wk - 1) / ww) * 16
+					local ci, cj = max(0, min(w - 1, floor(i / C + 0.5))), max(0, min(h - 1, floor(j / C + 0.5)))
+					if tr[cj * w + ci + 1] < -M.TROUGH_SKIP then WH[wk] = nil end
+				end
+			end
 			-- the cirques work on the troughed land
 			for k = 1, n do if tr[k] < 0 then G[k] = G[k] + tr[k] end end
 		end

@@ -29,6 +29,7 @@ M.MAX = 900    -- metres: widest floor half-width
 M.WALL = 1.0   -- trough wall slope at the outer edge of the wall zone (45 degrees)
 M.FLOOR_WIDE = 650 -- (wide) floor half-width for 1 km^2 (v1: FLOOR; too narrow on the finished land, owner 2026-12-01) ...
 M.MAX_WIDE = 1200  -- ... at most
+M.FLOW_SMOOTH = 25 -- (wide) passes smoothing the floor along the flow
 M.MIN_FALL = 0.03 -- (wide) trough floors fall at least this down the valley
 M.SHOULDER = 1.6 -- (wide) the walls rise up to this x the ice depth above the floor
 M.MIN_WALL = 200 -- metres: narrowest wall zone
@@ -84,6 +85,24 @@ function M.carve(H, g, sea, water, channel, order, recv, glacier, ctx, small, wi
 	if wide and seeds.n > 0 then
 		local sid = {}
 		for id = 1, seeds.n do sid[seeds.node[id]] = id end
+		-- the floor follows the valley's general fall, not every step of the old floor: the floor heights are smoothed
+		-- along the ice's flow (each with the one below and the ones above it, FLOW_SMOOTH passes; owner 2026-12-01)
+		local down, ups = {}, {}
+		for id = 1, seeds.n do
+			local r = recv[seeds.node[id]]
+			local b = r and r > 0 and sid[r]
+			if b then down[id] = b; ups[b] = ups[b] or {}; ups[b][#ups[b] + 1] = id end
+		end
+		for _ = 1, M.FLOW_SMOOTH do
+			local nz = {}
+			for id = 1, seeds.n do
+				local sum, c = seeds.z[id], 1
+				if down[id] then sum = sum + seeds.z[down[id]]; c = c + 1 end
+				if ups[id] then for _, u in ipairs(ups[id]) do sum = sum + seeds.z[u]; c = c + 1 end end
+				nz[id] = sum / c
+			end
+			seeds.z = nz
+		end
 		for idx = 1, #order do
 			local c = order[idx]
 			local a = sid[c]
