@@ -42,6 +42,7 @@ local geology = require(P .. "geology.lua")
 local runnels = require(P .. "runnels.lua")
 local joints = require(P .. "joints.lua")
 local cirques = require(P .. "cirques.lua")
+local sediment = require(P .. "sediment.lua")
 local rockerosion = require(P .. "rockerosion.lua")
 local report = require(P .. "report.lua")
 
@@ -71,7 +72,7 @@ M.PIT_DEPTH = 0.5               -- organisation-field units: shallower pits are 
 -- 1 = as designed, clamped to 0 .. max. Order = Studio order; group = the Studio's heading above the slider; needs = the
 -- preset key the slider's effect needs (shapes TYPES[].preset): the Studio hides it on map types without that key.
 -- effects that follow the Rock beds slider (no slider of their own; owner 2026-12-01): key = default switch
-M.FOLLOW_STRATA = { joints = 1, bedThickness = 1, cirques = 1 } -- (cirques follow Glaciers, not Rock beds)
+M.FOLLOW_STRATA = { joints = 1, bedThickness = 1, cirques = 1, sediment = 1 } -- (cirques follow Glaciers, not Rock beds)
 
 M.TUNE = {
 	{ key = "height", max = 2, group = "Landscape" },     -- overall height: the Relief target (landform.RELIEF_P99), hills included
@@ -222,6 +223,12 @@ function M.run(settings, map, hooks)
 	-- always pass end to end, whatever the coarse cell does to a throat
 	if shape.lanes then detail.carve(H, Wf, Hf, shape.lanes, ctx) end
 	stage("carve")
+	-- sediment (sediment.lua): small closed hollows fill with sand and gravel up to their spill point (owner
+	-- 2026-12-01: holes and puddles left by the rock and ice steps); internal switch tune.sediment
+	if s.tune.sediment > 0 and lf.strata then
+		ctx.note("Filling the hollows with sediment")
+		sediment.run(H, Wf, Hf, s.tune.sediment, ctx)
+	end
 
 	-- (shape.strait: the strait's axis, Sea Strait only; the report measures its crossings along it)
 	ctx.note("Measuring the map")
