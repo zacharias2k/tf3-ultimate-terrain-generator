@@ -73,7 +73,6 @@ M.TUNE = {
 	{ key = "hillHeight", max = 2, group = "Landscape" }, -- height of the hills (landform.HILL_AMP)
 	{ key = "foreland", max = 3, group = "Landscape", needs = "foreland" }, -- foreland ramp towards the range (landform 2c)
 	{ key = "detail", max = 2, group = "Landscape" },     -- surface detail on hills and slopes (detail.DETAIL_AMP)
-	{ key = "peaks", max = 2, group = "Landscape" }, -- sharper summits and crests (landform step 9; 0 = as before)
 	{ key = "gullies", max = 2, group = "Rock and erosion" },    -- erosion: spurs and gullies down the slopes (gullies.K1, K2)
 	{ key = "rockErosion", max = 2, group = "Rock and erosion", needs = "geology" }, -- water and rockfall on steep rock (rockerosion.lua)
 	{ key = "geology", max = 2, group = "Rock and erosion", needs = "geology" }, -- rock hardness: bands along the range, inclusions (geology.lua)
