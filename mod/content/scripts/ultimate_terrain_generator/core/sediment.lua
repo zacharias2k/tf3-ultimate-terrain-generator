@@ -9,7 +9,9 @@ HOW
   The 4 m map in TILE x TILE metre tiles with a MARGIN all round. Per tile, a priority flood from the tile's border and
   from the big water (sea, lakes, rivers: below-0 regions larger than BIG nodes, found over the whole map first) raises
   every closed hollow to its spill height (plus a slight fall, so it drains); a hollow deeper than FILL_MAX keeps its
-  bottom and is filled only FILL_MAX up (a lake basin, not sediment). Only the tile's interior is written. Only raises.
+  bottom and is filled only FILL_MAX up (a lake basin, not sediment). Against the walls around it the fill rises as
+  scree ramps at the angle of repose, up to SCREE_UP above its level; flat only in the middle. Only the tile's interior
+  is written. Only raises.
 USE
   sediment.run(H, Wf, Hf, strength, ctx)   -- strength 0: returns at once
 ]]
@@ -21,6 +23,8 @@ M.TILE = 512        -- metres
 M.MARGIN = 128      -- metres
 M.FILL_MAX = 30     -- metres: deeper hollows are filled only this far (x strength)
 M.BIG = 2000        -- nodes (4 m): below-0 regions this large are water, not hollows (a puddle is up to 50 x 64 m^2)
+M.SCREE_SLOPE = 0.62 -- m/m: scree ramps against the walls (angle of repose, as detail.TALUS_SLOPE) ...
+M.SCREE_UP = 15     -- ... up to this far above the fill's level (x strength)
 M.FALL = 0.002      -- metres per node: the fill falls slightly towards its spill point
 
 local function push(hk, hv, k, v)
@@ -124,13 +128,61 @@ function M.run(H, Wf, Hf, strength, ctx)
 						end
 					end
 				end
-				-- write the interior: filled hollows (deeper ones only FILL_MAX up from their own height)
+				-- the fill's level (deeper hollows only FILL_MAX up from their own height)
+				for k, f in pairs(F) do
+					if f > H[k] + 0.01 then F[k] = min(f, H[k] + fillMax) else F[k] = nil end
+				end
+				-- scree: from the walls around a filled hollow rockfall comes to rest at the angle of repose (SCREE_SLOPE),
+				-- so the fill rises against the walls as scree ramps, up to SCREE_UP above the level; flat only in the
+				-- middle (owner 2026-12-01: in the mountains the fill is scree, not sand). C: the scree surface, from every
+				-- unfilled node (its own height) into the filled ones, two chamfer sweeps each way
+				local C = {}
+				local d1, d2 = M.SCREE_SLOPE * 4, M.SCREE_SLOPE * 4 * 1.41421356
+				for j = j0, j1 do
+					for i = i0, i1 do
+						local k = j * Wf + i + 1
+						C[k] = F[k] and -math.huge or H[k]
+					end
+				end
+				for _ = 1, 2 do
+					for j = j0, j1 do
+						for i = i0, i1 do
+							local k = j * Wf + i + 1
+							if F[k] then
+								local v = C[k]
+								if i > i0 and C[k - 1] - d1 > v then v = C[k - 1] - d1 end
+								if j > j0 then
+									if C[k - Wf] - d1 > v then v = C[k - Wf] - d1 end
+									if i > i0 and C[k - Wf - 1] - d2 > v then v = C[k - Wf - 1] - d2 end
+									if i < i1 and C[k - Wf + 1] - d2 > v then v = C[k - Wf + 1] - d2 end
+								end
+								C[k] = v
+							end
+						end
+					end
+					for j = j1, j0, -1 do
+						for i = i1, i0, -1 do
+							local k = j * Wf + i + 1
+							if F[k] then
+								local v = C[k]
+								if i < i1 and C[k + 1] - d1 > v then v = C[k + 1] - d1 end
+								if j < j1 then
+									if C[k + Wf] - d1 > v then v = C[k + Wf] - d1 end
+									if i < i1 and C[k + Wf + 1] - d2 > v then v = C[k + Wf + 1] - d2 end
+									if i > i0 and C[k + Wf - 1] - d2 > v then v = C[k + Wf - 1] - d2 end
+								end
+								C[k] = v
+							end
+						end
+					end
+				end
+				local up = M.SCREE_UP * strength
 				for j = tj, min(Hf - 1, tj + T - 1) do
 					local row = j * Wf + 1
 					for i = ti, min(Wf - 1, ti + T - 1) do
 						local k = row + i
 						local f = F[k]
-						if f and f > H[k] + 0.01 then H[k] = min(f, H[k] + fillMax) end
+						if f then H[k] = max(f, min(C[k], f + up)) end
 					end
 				end
 			end
