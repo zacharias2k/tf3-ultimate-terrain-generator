@@ -7,7 +7,7 @@ return {
 	detailNormalTexture = "ultimate_terrain_generator::/terrain/materials/utg_rock_light/tex/utg_rock_nrm.dds",
 	overlayTexture = "ultimate_terrain_generator::/terrain/materials/utg_rock_light/tex/utg_rock_overlay.dds",
 	desc = _("Paint the ground with the materials brush."),
-	detailSize = 1 / 59,
+	detailSize = 1 / 130,
 	overlaySize = 0.002,
 	overlayStrength = 0.45,
 	categories = {"rock"},
