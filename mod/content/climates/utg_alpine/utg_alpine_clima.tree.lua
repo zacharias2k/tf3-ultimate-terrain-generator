@@ -534,7 +534,7 @@ return {
 				params = { 
 					dither = true,
 					key = "layer_3",
-					materialType = "/terrain/materials/utg_rock_light/utg_rock_light.tmat",
+					materialType = "ultimate_terrain_generator::/terrain/materials/utg_rock_light/utg_rock_light.tmat",
 					order = 2000,
 				},
 				position = { 0.157188, -0.0170833, },
@@ -1644,7 +1644,7 @@ return {
 				},
 				layerType = "map_clamp_map",
 				name = "utg core",
-				params = { clamp = true, from_x = 400, from_y = 750, to_x = -0.5, to_y = 0.6, },
+				params = { clamp = true, from_x = 500, from_y = 1200, to_x = -0.5, to_y = 0.6, },
 				position = { 0.22, -0.12, },
 			},
 			{ 
@@ -1728,7 +1728,7 @@ return {
 				},
 				layerType = "material_index_output",
 				name = "utg rock light b",
-				params = { dither = true, key = "utg_rock_light_b", materialType = "/terrain/materials/utg_rock_light_b/utg_rock_light_b.tmat", order = 2050, },
+				params = { dither = true, key = "utg_rock_light_b", materialType = "ultimate_terrain_generator::/terrain/materials/utg_rock_light_b/utg_rock_light_b.tmat", order = 2050, },
 				position = { 0.22, -0.13, },
 			},
 			{ 
@@ -1738,7 +1738,7 @@ return {
 				},
 				layerType = "material_index_output",
 				name = "utg rock dark",
-				params = { dither = true, key = "utg_rock_dark", materialType = "/terrain/materials/utg_rock_dark/utg_rock_dark.tmat", order = 2060, },
+				params = { dither = true, key = "utg_rock_dark", materialType = "ultimate_terrain_generator::/terrain/materials/utg_rock_dark/utg_rock_dark.tmat", order = 2060, },
 				position = { 0.22, -0.12, },
 			},
 			{ 
@@ -1748,7 +1748,7 @@ return {
 				},
 				layerType = "material_index_output",
 				name = "utg rock dark b",
-				params = { dither = true, key = "utg_rock_dark_b", materialType = "/terrain/materials/utg_rock_dark_b/utg_rock_dark_b.tmat", order = 2061, },
+				params = { dither = true, key = "utg_rock_dark_b", materialType = "ultimate_terrain_generator::/terrain/materials/utg_rock_dark_b/utg_rock_dark_b.tmat", order = 2061, },
 				position = { 0.22, -0.14, },
 			},
 			{ 
