@@ -64,6 +64,9 @@ function M.profile(climateRes)
 	return M.PROFILES[key or ""] or M.PROFILES.temperate
 end
 
+-- Temperate with alpine rock (climates/utg_alpine, this mod): Temperate's profile
+M.PROFILES.utg_alpine = M.PROFILES.temperate
+
 -- true when the map type is one of the climate's good fits
 function M.fits(profile, mapType)
 	for _, id in ipairs(profile.fits) do
