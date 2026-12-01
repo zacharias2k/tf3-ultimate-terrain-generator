@@ -15,7 +15,7 @@ HOW
   Inclusions: plutons (round, very hard, 2-4 km, in the mountains), hard lenses (small, stretched along the bands,
     in soft rock) and soft pockets on the pass cols (a pass follows weak rock through the hard core).
 USE
-  shape.K = geology.build(shape, g, seed, ctx)    -- landform.lua reads it (channel and hill slopes, slope limit, rough)
+  shape.K, shape.phi = geology.build(shape, g, seed, ctx, chaos)   -- chaos: tune.rockChaos (0 = as before)    -- landform.lua reads it (channel and hill slopes, slope limit, rough)
 ]]
 
 local grid = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/grid.lua"
@@ -49,11 +49,15 @@ M.DIP_CORE = 0.25     -- ... near the crest (steeply folded beds: ribs across th
 M.FAULTS = 3
 M.PLUTON_AREA = 200e6  -- m^2 of map per pluton
 M.LENS_AREA = 25e6     -- m^2 of map per hard lens
+M.CHAOS_WARP = { 700, 250 }  -- Rock chaos (owner 2026-12-01, like the Tauern window map): the units are folded by
+M.CHAOS_WARP_WL = { 2200, 700 } -- shifting where each node reads the band pattern by up to this (metres) over these wavelengths ...
+M.CHAOS_BEND = { 0.5, 0.25 } -- ... and the band coordinate wanders by this (units) over the same wavelengths
+M.CHAOS_LENS = 3       -- ... and there are 1 + this x chaos times as many hard lenses, some of them long slivers
 M.POCKET = { 1400, 800 } -- metres: soft pocket on a pass col, along and across the pass
 
 local smoothstep = grid.smoothstep
 
-function M.build(shape, g, seed, ctx)
+function M.build(shape, g, seed, ctx, chaos)
 	local w, h, cell = g.w, g.h, g.cell
 	local n = w * h
 	local sea, U = shape.sea, shape.U
@@ -168,12 +172,32 @@ function M.build(shape, g, seed, ctx)
 		end
 	end
 	local _, dist = grid.nearestSeed(w, h, cell, seeds, nil, ctx)
+	local CH = max(0, min(2, chaos or 0))
+	local cn = CH > 0 and noise.perlin(noise.derive(seed, "geochaos"))
 	local K, PHI = {}, {}
 	for k = 1, n do
 		if ctx and k % 4096 == 0 then ctx.tick() end
 		local x, y = ((k - 1) % w) * cell, floor((k - 1) / w) * cell
 		local tk = t[k]
-		local b = min(dist[k], 1e7) / M.UNIT + M.BEND * noise.fbm(pn, x / M.BEND_WL, y / M.BEND_WL, 3, 0.5)
+		local dk = dist[k]
+		if CH > 0 then -- folded: read the distance a little elsewhere (bilinear), so the boundaries swirl and interfinger
+			local wx = CH * (M.CHAOS_WARP[1] * cn(x / M.CHAOS_WARP_WL[1], y / M.CHAOS_WARP_WL[1])
+				+ M.CHAOS_WARP[2] * cn(x / M.CHAOS_WARP_WL[2] + 3.7, y / M.CHAOS_WARP_WL[2] - 1.9))
+			local wy = CH * (M.CHAOS_WARP[1] * cn(x / M.CHAOS_WARP_WL[1] - 8.3, y / M.CHAOS_WARP_WL[1] + 2.2)
+				+ M.CHAOS_WARP[2] * cn(x / M.CHAOS_WARP_WL[2] + 6.1, y / M.CHAOS_WARP_WL[2] + 7.7))
+			local fx, fy = max(0, min(w - 1.001, (x + wx) / cell)), max(0, min(h - 1.001, (y + wy) / cell))
+			local ix, iy = floor(fx), floor(fy)
+			local tx, ty = fx - ix, fy - iy
+			local q = iy * w + ix + 1
+			local d00, d10 = min(dist[q], 1e7), min(dist[min(q + 1, n)], 1e7)
+			local d01, d11 = min(dist[min(q + w, n)], 1e7), min(dist[min(q + w + 1, n)], 1e7)
+			dk = (d00 * (1 - tx) + d10 * tx) * (1 - ty) + (d01 * (1 - tx) + d11 * tx) * ty
+		end
+		local b = min(dk, 1e7) / M.UNIT + M.BEND * noise.fbm(pn, x / M.BEND_WL, y / M.BEND_WL, 3, 0.5)
+		if CH > 0 then
+			b = b + CH * (M.CHAOS_BEND[1] * cn(x / M.CHAOS_WARP_WL[1] + 11.3, y / M.CHAOS_WARP_WL[1] - 4.1)
+				+ M.CHAOS_BEND[2] * cn(x / M.CHAOS_WARP_WL[2] - 2.9, y / M.CHAOS_WARP_WL[2] + 9.4))
+		end
 		for _, f in ipairs(faults) do
 			if (x - f.x) * f.s - (y - f.y) * f.c > 0 then b = b + f.off end
 		end
@@ -234,6 +258,19 @@ function M.build(shape, g, seed, ctx)
 			local ax, ay = alongAt(k)
 			ellipse(((k - 1) % w) * cell, floor((k - 1) / w) * cell, 500 + 600 * r:next(), 250 + 200 * r:next(), ax, ay,
 				function(q, m) K[q] = max(K[q], K[q] + (0.85 - K[q]) * m) end)
+		end
+	end
+	-- Rock chaos: more hard lenses, some of them long slivers along the bands (drawn after the others: chaos 0 leaves
+	-- the random sequence and so the map as before)
+	if CH > 0 then
+		for _ = 1, floor(area / M.LENS_AREA * M.CHAOS_LENS * CH + 0.5) do
+			local k = pick(function(k) return K[k] < 0.5 end, 50)
+			if k then
+				local ax, ay = alongAt(k)
+				local long = 1 + 3 * r:next() ^ 2
+				ellipse(((k - 1) % w) * cell, floor((k - 1) / w) * cell, (250 + 400 * r:next()) * long, 120 + 150 * r:next(), ax, ay,
+					function(q, m) K[q] = max(K[q], K[q] + (0.85 - K[q]) * m) end)
+			end
 		end
 	end
 	-- soft pockets on the pass cols (the highest uplift along each pass axis)
