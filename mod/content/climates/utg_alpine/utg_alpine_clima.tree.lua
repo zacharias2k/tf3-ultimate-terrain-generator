@@ -1593,7 +1593,7 @@ return {
 				},
 				layerType = "fractal_noise_map",
 				name = "utg tilt noise",
-				params = { frequency = 0.002, gain = 0.5, lacunarity = 3, numOctaves = 3, },
+				params = { frequency = 0.0007, gain = 0.5, lacunarity = 3, numOctaves = 3, },
 				position = { 0.22, -0.1, },
 			},
 			{ 
@@ -1603,7 +1603,7 @@ return {
 				},
 				layerType = "map_clamp_map",
 				name = "utg tilt",
-				params = { clamp = true, from_x = -1, from_y = 1, to_x = -80, to_y = 80, },
+				params = { clamp = true, from_x = -1, from_y = 1, to_x = -250, to_y = 250, },
 				position = { 0.22, -0.1, },
 			},
 			{ 
@@ -1624,7 +1624,7 @@ return {
 				},
 				layerType = "map_clamp_map",
 				name = "utg core",
-				params = { clamp = true, from_x = 500, from_y = 1200, to_x = 0, to_y = 1, },
+				params = { clamp = true, from_x = 300, from_y = 650, to_x = 0, to_y = 1, },
 				position = { 0.22, -0.12, },
 			},
 			{ 

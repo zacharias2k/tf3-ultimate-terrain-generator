@@ -12,6 +12,18 @@ return {
 			numMipmaps = 12,
 			numStrippedMipmaps = 0,
 		},
+		[ "terrain/materials/utg_rock_dark/tex/utg_rock_dark_mgah.dds" ] = { 
+			channels = 4,
+			extent = { 2048, 2048, },
+			numMipmaps = 12,
+			numStrippedMipmaps = 0,
+		},
+		[ "terrain/materials/utg_rock_dark/tex/utg_rock_dark_nrm.dds" ] = { 
+			channels = 4,
+			extent = { 2048, 2048, },
+			numMipmaps = 12,
+			numStrippedMipmaps = 0,
+		},
 		[ "terrain/materials/utg_rock_dark/utg_rock_dark@2x.tga" ] = { 
 			channels = 4,
 			extent = { 240, 150, },
