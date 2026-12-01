@@ -1387,6 +1387,27 @@ return {
 			{ 
 				color = { 0.01, 0.1, 0.2, 0.6, },
 				inputs = { 
+					in1 = { key = "out", nodeName = "gradient_map0", },
+				},
+				layerType = "map_clamp_map",
+				name = "utg snow slope cut",
+				params = { clamp = true, from_x = 1.5, from_y = 3, to_x = 1, to_y = 0, },
+				position = { 0.09, -0.12, },
+			},
+			{ 
+				color = { 0.01, 0.1, 0.2, 0.6, },
+				inputs = { 
+					in1 = { key = "out", nodeName = "Multiply map #154", },
+					in2 = { key = "out", nodeName = "utg snow slope cut", },
+				},
+				layerType = "mul_map",
+				name = "utg snow in hollows",
+				params = { },
+				position = { 0.1, -0.12, },
+			},
+			{ 
+				color = { 0.01, 0.1, 0.2, 0.6, },
+				inputs = { 
 					in1 = { 
 						key = "out",
 						nodeName = "Curvature Map #101",
@@ -1423,7 +1444,7 @@ return {
 				inputs = { 
 					in1 = { 
 						key = "out",
-						nodeName = "Multiply map #154",
+						nodeName = "utg snow in hollows",
 					},
 					in2 = { 
 						key = "out",
