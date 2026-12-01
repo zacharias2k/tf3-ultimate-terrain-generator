@@ -25,7 +25,8 @@ M.FILL_MAX = 30     -- metres: deeper hollows are filled only this far (x streng
 M.BIG = 2000        -- nodes (4 m): below-0 regions this large are water, not hollows (a puddle is up to 50 x 64 m^2)
 M.SCREE_SLOPE = 0.62 -- m/m: scree ramps against the walls (angle of repose, as detail.TALUS_SLOPE) ...
 M.SCREE_UP = 15     -- ... up to this far above the fill's level (x strength)
-M.FALL = 0.002      -- metres per node: the fill falls slightly towards its spill point
+M.FALL = 0.06       -- metres per node (1.5 %): the fill falls towards its spill point like a scree fan (0.002 looked
+                    -- like a level gravel lake, owner 2026-12-01)
 
 local function push(hk, hv, k, v)
 	local i = #hk + 1

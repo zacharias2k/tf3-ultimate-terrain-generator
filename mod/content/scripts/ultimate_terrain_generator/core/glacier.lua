@@ -29,6 +29,7 @@ M.MAX = 900    -- metres: widest floor half-width
 M.WALL = 1.0   -- trough wall slope at the outer edge of the wall zone (45 degrees)
 M.FLOOR_WIDE = 650 -- (wide) floor half-width for 1 km^2 (v1: FLOOR; too narrow on the finished land, owner 2026-12-01) ...
 M.MAX_WIDE = 1200  -- ... at most
+M.MIN_FALL = 0.03 -- (wide) trough floors fall at least this down the valley
 M.SHOULDER = 1.6 -- (wide) the walls rise up to this x the ice depth above the floor
 M.MIN_WALL = 200 -- metres: narrowest wall zone
 M.DEPTH = 110  -- metres: ice depth above the trough floor for 1 km^2 net accumulation area (times sqrt)
@@ -75,6 +76,25 @@ function M.carve(H, g, sea, water, channel, order, recv, glacier, ctx, small, wi
 			seeds.x[id], seeds.y[id] = ((k - 1) % w) * cell, floor((k - 1) / w) * cell
 			seeds.L[id] = max(M.MIN_WALL, 1.5 * half) -- wall zone
 			seeds.D[id] = min(M.DMAX, M.DEPTH * sqrt(Q[k] / 1e6)) * min(1, glacier)
+		end
+	end
+	-- (wide, v2: the trough floor falls down the valley at least MIN_FALL: on the filled surface it took over the
+	--  level of every filled pit and came out as flat plates - owner 2026-12-01. From the outlets up (order: outlets
+	--  first) each floor point lies at least MIN_FALL x distance above the one it drains to)
+	if wide and seeds.n > 0 then
+		local sid = {}
+		for id = 1, seeds.n do sid[seeds.node[id]] = id end
+		for idx = 1, #order do
+			local c = order[idx]
+			local a = sid[c]
+			local r = recv[c]
+			local b = r and r > 0 and sid[r]
+			if a and b then
+				local dx = ((c - 1) % w - (r - 1) % w) * cell
+				local dy = (floor((c - 1) / w) - floor((r - 1) / w)) * cell
+				local z = seeds.z[b] + M.MIN_FALL * math.sqrt(dx * dx + dy * dy)
+				if z > seeds.z[a] then seeds.z[a] = z end
+			end
 		end
 	end
 	local ice = {}
