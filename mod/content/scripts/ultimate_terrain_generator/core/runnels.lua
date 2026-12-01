@@ -10,7 +10,7 @@ HOW
   averaged along the local fall line over +-REACH metres (line integral convolution): streaks that follow the slope.
   A second, coarser set of streaks (the same lattice read COARSE times larger) adds a few wide couloirs, and broad
   patches (PATCH_WL) flute some walls deeply and others hardly, so the runnels are not evenly spaced.
-  The streaks are folded into sharp V runnels and sharp ribs, roughened by an unaveraged finer lattice, and cut DEPTH metres (times the slider, harder rock deeper)
+  The streaks are shaped into straight-sided V runnels with broad flat-topped ribs, roughened by an unaveraged finer lattice, and cut DEPTH metres (times the slider, harder rock deeper)
   into the wall. The mean is about zero, so the wall keeps its height; nothing runs after it that smooths.
 USE (pipeline, after rockerosion.run, before detail.talus)
   runnels.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win)   -- strength 0: returns at once, heights untouched
@@ -103,11 +103,11 @@ function M.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win)
 						v = max(-1, min(1, (v + CW * c) * gain / (1 + CW) * 2.2))
 						-- some walls deeply fluted, others hardly (0.3 .. 1.3)
 						local pa = 0.8 + 0.5 * max(-1, min(1, patch(x / M.PATCH_WL, y / M.PATCH_WL) * 2))
-						-- folded twice: sharp V runnels and sharp ribs, both straight-sided (a rounded profile looked
-						-- like a cartoon; sharp ribs alone with open runnels looked like veins: owner 2026-12-01). Mean 0.
-						local shape = 1 - 4 * abs(abs(v) - 0.5)
+						-- straight-sided V runnels where the streaks cross zero, broad flat-topped ribs between (no narrow
+						-- crest anywhere: sharp ribs looked like veins, a rounded profile like a cartoon; owner 2026-12-01)
+						local shape = min(1, 2.5 * abs(v)) * 1.6 - 1.35
 						-- rough breaks along the runnels: a fine lattice read straight (no fall-line average)
-						shape = 0.65 * (shape + M.ROUGH * lat(x / 0.6 + 4111, y / 0.6 + 2237))
+						shape = 1.05 * (shape + M.ROUGH * lat(x / 0.6 + 4111, y / 0.6 + 2237))
 						local kh = Kc and coarse(Kc, x, y) or 1
 						dH[k] = D * w * pa * (0.6 + 0.4 * kh) * shape
 					end
