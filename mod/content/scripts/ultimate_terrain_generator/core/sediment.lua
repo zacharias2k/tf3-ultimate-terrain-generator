@@ -55,7 +55,7 @@ local function pop(hk, hv)
 	return k, v
 end
 
-function M.run(H, Wf, Hf, strength, ctx)
+function M.run(H, Wf, Hf, strength, ctx, scree)
 	if not strength or strength <= 0 then return end
 	local n = Wf * Hf
 	-- 1. the big water: below-0 regions over BIG nodes (4-neighbour flood)
@@ -176,7 +176,7 @@ function M.run(H, Wf, Hf, strength, ctx)
 						end
 					end
 				end
-				local up = M.SCREE_UP * strength
+				local up = M.SCREE_UP * strength * (scree or 1)
 				for j = tj, min(Hf - 1, tj + T - 1) do
 					local row = j * Wf + 1
 					for i = ti, min(Wf - 1, ti + T - 1) do

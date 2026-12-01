@@ -35,6 +35,7 @@ local floor, sqrt, max, min, abs = math.floor, math.sqrt, math.max, math.min, ma
 M.CELL = 32         -- metres: drainage grid (and the troughs')
 M.KEEP_DETAIL = 0.25 -- share of the rock detail kept on polished trough floors
 M.POLISH = { 3, 25 } -- metres the trough cut: from the first the rock detail is ground off, fully from the second
+M.TROUGH_SKIP = 10  -- metres: cirques are neither placed nor carved where the trough cut this much
 M.TROUGHS = true    -- Glaciers v2: the troughs are ground here, late (landform's early troughs are off)
 M.ELA = nil         -- ice-age snow line: glacier.elaShare(strength), the same as the troughs
 M.HEAD_BELOW = 0.15 -- cirques sit down to this share of (top - snow line) below the snow line
@@ -205,7 +206,9 @@ function M.run(H, Wf, Hf, walls, strength, seed, ctx)
 
 	-- 2. places: the first cell down each high valley with HEAD_AREA of snow area
 	local isC, hasUp = {}, {}
-	for k = 1, n do if land(k) and A[k] >= M.HEAD_AREA and G[k] >= floorLine then isC[k] = true end end
+	-- (not where a trough was ground: a cirque there sat as a second bowl below or inside the trough head - bowls
+	--  below bowls, owner 2026-12-01; the trough's head is already the cirque of that valley)
+	for k = 1, n do if land(k) and A[k] >= M.HEAD_AREA and G[k] >= floorLine and not ((tr[k] or 0) < -M.TROUGH_SKIP) then isC[k] = true end end
 	local nUp = {}
 	for k = 1, n do if isC[k] and recv[k] > 0 then hasUp[recv[k]] = true; nUp[recv[k]] = (nUp[recv[k]] or 0) + 1 end end
 	local heads = {}
@@ -297,7 +300,9 @@ function M.run(H, Wf, Hf, walls, strength, seed, ctx)
 						local a2 = along > 0 and along / 1.5 or along
 						local sw = along > 0 and side * (1 + 0.5 * along) or side
 						local d = sqrt(a2 * a2 + sw * sw) * (1 + M.WOBBLE * wob(x / 150, y / 150))
-						if d < 1 and convex(x, y) < M.RIDGE * r then
+						local trq = 0
+						do local ci, cj = max(0, min(w - 1, floor(x / C + 0.5))), max(0, min(h - 1, floor(y / C + 0.5))); trq = tr[cj * w + ci + 1] or 0 end
+						if d < 1 and trq > -M.TROUGH_SKIP and convex(x, y) < M.RIDGE * r then
 							local fl = 1 - d * d * d
 							local floorZ = c.z - M.FLOOR * max(0, along) * r + M.DISH * r * d * d
 							local hr = (z - floorZ) / r

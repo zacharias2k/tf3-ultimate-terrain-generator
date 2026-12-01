@@ -660,7 +660,7 @@ function M.talus(H, Wf, Hf, walls, strength, ctx)
 				if ii >= 0 and ii < w and jj >= 0 and jj < h then lo = min(lo, at(ii, jj)) end
 			end
 		end
-		T[k] = lo + M.TALUS_TOP * min(2, strength) * wh
+		T[k] = lo + min(1, M.TALUS_TOP * strength) * wh -- (up to the wall's top at most)
 		any = true
 	end
 	if not any then return end
@@ -670,7 +670,7 @@ function M.talus(H, Wf, Hf, walls, strength, ctx)
 	-- they lie below (through ridges); its thickness is capped
 	local j0, j1 = h, -1
 	for k in pairs(WH) do local j = floor((k - 1) / w); j0, j1 = min(j0, j), max(j1, j) end
-	local reach = floor(400 / 16)
+	local reach = floor(400 * max(1, math.sqrt(strength)) / 16)
 	j0, j1 = max(0, j0 - reach), min(h - 1, j1 + reach)
 	local G, ok = {}, {}
 	-- the ground on the 16 m grid, one row beyond the band each way (the slope below reads it; at() per read cost seconds)
@@ -753,7 +753,7 @@ function M.talus(H, Wf, Hf, walls, strength, ctx)
 	end
 	for _ = 1, 2 do blur3(T); blur3(ok) end
 	-- add it at 4 m (bilinear), only where it lies above the ground, at most TALUS_MAX thick
-	local cap = M.TALUS_MAX * min(2, strength)
+	local cap = M.TALUS_MAX * min(10, strength)
 	for jt = j0, j1 do
 		local ja = min(jt + 1, h - 1)
 		for it = 0, w - 1 do
