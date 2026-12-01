@@ -23,7 +23,7 @@ local M = {}
 local floor, sqrt, max, min, abs = math.floor, math.sqrt, math.max, math.min, math.abs
 local smoothstep = grid.smoothstep
 
-M.SPACING = 12      -- metres: lattice spacing (runnels come out 12 - 30 m apart)
+M.SPACING = 10      -- metres: lattice spacing (runnels come out 10 - 30 m apart; 12 until the "extreme" test 2026-12-01)
 M.PERIOD = 512      -- lattice nodes per side (6 km tile; the fall line turns, so the repeat does not show)
 M.REACH = 4         -- steps of 4 m either way along the fall line (+-16 m; 6 gave smooth, even streaks)
 M.DEPTH = 8         -- metres at 100 % (4 until 2026-12-01: too gentle in the game, 200 % looked right)
@@ -31,11 +31,11 @@ M.SLOPE0 = 0.7      -- m/m: walls start here (35 degrees) ...
 M.SLOPE1 = 1.2      -- ... and are fully fluted from here (50 degrees)
 M.GAIN = 2.2        -- scales the averaged noise back to about -1 .. 1
 M.COARSE = 3        -- a second, coarser set of streaks (SPACING x this) for a few wide couloirs ...
-M.COARSE_W = 1.4    -- ... weighted this much against the fine ones (irregular spacing)
+M.COARSE_W = 1.0    -- ... weighted this much against the fine ones (irregular spacing)
 M.ROUGH = 0.35      -- share of rough breaks (lattice at SPACING x 0.6 = 7 m, not averaged)
-M.STEP_H = 8        -- metres: height of the steps in the runnel floors (4 .. 12; 5 hardly showed on the 4 m grid) ...
-M.STEP_K = 0.7      -- ... lowered by this share of a step (treads keep 30 % of the slope)
-M.STEP_W = 0.6      -- the runnel floor and its sides: |streak value| below this
+M.STEP_H = 6        -- metres: height of the steps in the runnel floors (3 .. 9) ...
+M.STEP_K = 0.85     -- ... lowered by this share of a step (treads keep 15 % of the slope)
+M.STEP_W = 0.9      -- the runnel floor, its sides and most of the ribs: |streak value| below this
 M.PATCH_WL = 300    -- metres: wavelength of the broad patches where the walls are fluted strongly or hardly at all
 
 
@@ -124,7 +124,7 @@ function M.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win)
 							local sh = M.STEP_H * (1 + 0.5 * lat(x / 3 + 1709, y / 3 + 2903))
 							local z = H[k] + sh * 2 * lat(x / 4 + 5303, y / 4 + 6151)
 							local saw = z / sh - floor(z / sh)
-							d = d - M.STEP_K * sh * saw * gm * min(1, 1.5 * amp) -- (capped: deeper would leave a hollow)
+							d = d - M.STEP_K * sh * saw * gm * min(1, 2 * amp) -- (capped: deeper would leave a hollow)
 						end
 						dH[k] = d
 					end
