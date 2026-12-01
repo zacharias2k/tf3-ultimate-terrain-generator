@@ -8,6 +8,8 @@ HOW
   Late, on the final 4 m heights (after rock erosion, before the talus): on steep rock only (the landform's rock mask,
   times a slope ramp from the 4 m heights themselves), a random lattice (SPACING metres, a PERIOD x PERIOD tile) is
   averaged along the local fall line over +-REACH metres (line integral convolution): streaks that follow the slope.
+  A second, coarser set of streaks (the same lattice read COARSE times larger) adds a few wide couloirs, and broad
+  patches (PATCH_WL) flute some walls deeply and others hardly, so the runnels are not evenly spaced.
   The streaks are shaped ridged (sharp ribs, open V runnels between) and cut DEPTH metres (times the slider, harder rock deeper)
   into the wall. The mean is about zero, so the wall keeps its height; nothing runs after it that smooths.
 USE (pipeline, after rockerosion.run, before detail.talus)
@@ -27,6 +29,9 @@ M.DEPTH = 8         -- metres at 100 % (4 until 2026-12-01: too gentle in the ga
 M.SLOPE0 = 0.7      -- m/m: walls start here (35 degrees) ...
 M.SLOPE1 = 1.2      -- ... and are fully fluted from here (50 degrees)
 M.GAIN = 2.2        -- scales the averaged noise back to about -1 .. 1
+M.COARSE = 3        -- a second, coarser set of streaks (SPACING x this) for a few wide couloirs ...
+M.COARSE_W = 1.4    -- ... weighted this much against the fine ones (irregular spacing)
+M.PATCH_WL = 300    -- metres: wavelength of the broad patches where the walls are fluted strongly or hardly at all
 
 
 function M.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win)
@@ -63,6 +68,8 @@ function M.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win)
 	local i0, i1, j0, j1 = 2, Wf - 3, 2, Hf - 3
 	if win then i0, i1, j0, j1 = max(2, win[1]), min(Wf - 3, win[2]), max(2, win[3]), min(Hf - 3, win[4]) end
 	local D = M.DEPTH * strength
+	local CS, CW = M.COARSE, M.COARSE_W
+	local patch = noise.perlin(noise.derive(seed, "runnels patches"))
 	local s0, s1, gain = M.SLOPE0, M.SLOPE1, M.GAIN
 	-- the changes go to a separate table first: every node reads the unchanged heights
 	local dH = {}
@@ -84,14 +91,20 @@ function M.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win)
 					local w = smoothstep(0.3, 0.8, m) * smoothstep(s0, s1, s)
 					if w > 0 then
 						local dx, dy = gx / s * 4, gy / s * 4
-						local v = 0
-						for t = -R, R do v = v + WT[t] * lat(x + t * dx, y + t * dy) end
-						v = max(-1, min(1, v * gain))
+						local v, c = 0, 0
+						for t = -R, R do
+							local px, py = x + t * dx, y + t * dy
+							v = v + WT[t] * lat(px, py)
+							c = c + WT[t] * lat(px / CS + 977, py / CS + 311)
+						end
+						v = max(-1, min(1, (v + CW * c) * gain / (1 + CW) * 2.2))
+						-- some walls deeply fluted, others hardly (0.3 .. 1.3)
+						local pa = 0.8 + 0.5 * max(-1, min(1, patch(x / M.PATCH_WL, y / M.PATCH_WL) * 2))
 						-- ridged: sharp ribs where the streaks cross zero, open V runnels between (mean about zero)
 						local r = 1 - abs(v)
 						local shape = (r * r - 0.33) * 1.5
 						local kh = Kc and coarse(Kc, x, y) or 1
-						dH[k] = D * w * (0.6 + 0.4 * kh) * shape
+						dH[k] = D * w * pa * (0.6 + 0.4 * kh) * shape
 					end
 				end
 			end
