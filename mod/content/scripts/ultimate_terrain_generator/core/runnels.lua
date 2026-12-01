@@ -33,7 +33,9 @@ M.GAIN = 2.2        -- scales the averaged noise back to about -1 .. 1
 M.COARSE = 3        -- a second, coarser set of streaks (SPACING x this) for a few wide couloirs ...
 M.COARSE_W = 1.0    -- ... weighted this much against the fine ones (irregular spacing)
 M.ROUGH = 0.35      -- share of rough breaks (lattice at SPACING x 0.6 = 7 m, not averaged)
-M.STEP_H = 6        -- metres: height of the steps in the runnel floors (3 .. 9) ...
+M.STEP_H = 6        -- metres: least height of the steps in the runnel floors ...
+M.STEP_RUN = 14     -- ... otherwise the slope x this many metres (a tread 7 - 21 m long), +-50 % ...
+M.STEP_MAX = 16     -- ... but at most this high (steeper walls get shorter treads)
 M.STEP_K = 0.85     -- ... lowered by this share of a step (treads keep 15 % of the slope)
 M.STEP_W = 0.9      -- the runnel floor, its sides and most of the ribs: |streak value| below this
 M.PATCH_WL = 300    -- metres: wavelength of the broad patches where the walls are fluted strongly or hardly at all
@@ -105,8 +107,8 @@ function M.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win)
 							c = c + WT[t] * lat((x + t * dx * CS) / CS + 977, (y + t * dy * CS) / CS + 311)
 						end
 						v = max(-1, min(1, (v + CW * c) * gain / (1 + CW) * 2.2))
-						-- some walls deeply fluted, others hardly (0.3 .. 1.3)
-						local pa = 0.8 + 0.5 * max(-1, min(1, patch(x / M.PATCH_WL, y / M.PATCH_WL) * 2))
+						-- some walls deeply fluted, others less (0.5 .. 1.4)
+						local pa = 0.95 + 0.45 * max(-1, min(1, patch(x / M.PATCH_WL, y / M.PATCH_WL) * 2))
 						-- straight-sided V runnels where the streaks cross zero, broad flat-topped ribs between (no narrow
 						-- crest anywhere: sharp ribs looked like veins, a rounded profile like a cartoon; owner 2026-12-01)
 						local shape = min(1, 2.5 * abs(v)) * 1.6 - 1.35
@@ -121,8 +123,10 @@ function M.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win)
 						-- never a hollow.
 						local gm = max(0, 1 - abs(v) / M.STEP_W)
 						if gm > 0 then
-							local sh = M.STEP_H * (1 + 0.5 * lat(x / 3 + 1709, y / 3 + 2903))
-							local z = H[k] + sh * 2 * lat(x / 4 + 5303, y / 4 + 6151)
+							-- step height follows the slope, so a tread is always about STEP_RUN metres long: fixed heights
+							-- fell within a single 4 m node on steep walls and did not show (owner 2026-12-01)
+							local sh = min(M.STEP_MAX, max(M.STEP_H, s * M.STEP_RUN)) * (1 + 0.5 * lat(x / 3 + 1709, y / 3 + 2903))
+							local z = H[k] + sh * lat(x / 8 + 5303, y / 8 + 6151) -- (shift changes slowly: a fast one made hollows)
 							local saw = z / sh - floor(z / sh)
 							d = d - M.STEP_K * sh * saw * gm * min(1, 2 * amp) -- (capped: deeper would leave a hollow)
 						end
