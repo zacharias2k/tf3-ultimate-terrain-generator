@@ -9,7 +9,7 @@ return {
 	desc = _("Paint the ground with the materials brush."),
 	detailSize = 1 / 55,
 	overlaySize = 0.000667,
-	overlayStrength = 0.6,
+	overlayStrength = 0.25,
 	categories = {"rock"},
 	order = 156,
 	categoryList = {
