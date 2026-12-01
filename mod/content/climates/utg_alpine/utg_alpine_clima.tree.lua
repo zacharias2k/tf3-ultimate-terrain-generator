@@ -503,12 +503,15 @@ return {
 				},
 				position = { 0.158312, 0.021375, },
 			},
+			{ color = { 0.01, 0.1, 0.2, 0.6, }, inputs = { in1 = { key = "input", nodeName = "biome_4_mask Copy", }, }, layerType = "map_clamp_map", name = "utg forest dense", params = { clamp = true, from_x = 0.5, from_y = 0.8, to_x = 0, to_y = 1, }, position = { 0.12, 0.17, }, },
+			{ color = { 0.01, 0.1, 0.2, 0.6, }, inputs = { in1 = { key = "out", nodeName = "hm_in", }, }, layerType = "map_clamp_map", name = "utg forest below treeline", params = { clamp = true, from_x = 260, from_y = 330, to_x = 1, to_y = 0, }, position = { 0.12, 0.175, }, },
+			{ color = { 0.01, 0.1, 0.2, 0.6, }, inputs = { in1 = { key = "out", nodeName = "utg forest dense", }, in2 = { key = "out", nodeName = "utg forest below treeline", }, }, layerType = "mul_map", name = "utg forest ground mask", params = { }, position = { 0.13, 0.17, }, },
 			{ 
 				color = { 0.01, 0.1, 0.2, 0.6, },
 				inputs = { 
 					material = { 
-						key = "input",
-						nodeName = "biome_4_mask Copy",
+						key = "out",
+						nodeName = "utg forest ground mask",
 					},
 				},
 				layerType = "material_index_output",
