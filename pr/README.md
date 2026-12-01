@@ -24,11 +24,14 @@ every effect has its own slider and **0 % gives the map as before, bit for bit**
 | 16 | [Rock beds: hard beds stand as walls, soft beds weather back](16-strata.md) | `submit/strata` | #15 | +136 / -6 |
 | 17 | [Rock erosion: water and rockfall on steep rock](17-rock-erosion.md) | `submit/rock-erosion` | #16 | +303 / -0 |
 | 18 | [Rock detail: faster rock beds, rock erosion, scree and walls](18-perf.md) | `submit/perf` | #17 | +47 / -25 |
+| 19 | [Wall runnels: runnels and ribs down steep rock walls](19-wall-runnels.md) | `submit/wall-runnels` | #18 | +147 / -0 |
+| 20 | [Alpine climate: "Temperate (Alpine rock)" with CC0 rock, scree and snow](20-alpine-climate.md) | `submit/alpine-climate` | main | +14661 / -0 (and about 210 MB of textures) |
 
 ## Order and dependencies
 - #1 first: the effect PRs use its `group` / `needs` fields and `ctx.note`.
 - #2-#5 are independent of everything.
-- #6-#10, #12, #13 each depend only on #1; #11 on #10; #14-#17 stack on #13; #18 on #17.
+- #6-#10, #12, #13 each depend only on #1; #11 on #10; #14-#17 stack on #13; #18 on #17; #19 on #18.
+- #20 (alpine climate) is independent of everything; it adds about 210 MB of textures, so ask the author before opening it.
 - Where two independent PRs meet, the second one merged needs a one-line touch: rock walls and rock beds are half as strong on glacier trough floors (`if ice then ... end` in landform's roughness loop, see `pr/all`). The slider lists (`TUNE`, `TUNE_LABELS`, `TUNE_TIPS`) conflict trivially: keep both lines.
 
 ## Questions for the author
