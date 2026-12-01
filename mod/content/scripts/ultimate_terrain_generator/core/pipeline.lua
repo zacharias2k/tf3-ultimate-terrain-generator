@@ -80,6 +80,7 @@ M.TUNE = {
 	{ key = "geology", max = 2, group = "Rock and erosion", needs = "geology" }, -- rock hardness: bands along the range, inclusions (geology.lua)
 	{ key = "rockSteps", max = 2, group = "Rock and erosion", needs = "geology" }, -- rock walls where hard rock lies above softer rock (detail.lua)
 	{ key = "strata", max = 2, group = "Rock and erosion", needs = "geology" }, -- rock beds: hard beds stand as walls, soft beds weather back (detail.lua)
+	{ key = "bedThickness", max = 2, group = "Rock and erosion", needs = "geology" }, -- rock beds thin, thicken and wedge out sideways (detail.lua)
 	{ key = "joints", max = 2, group = "Rock and erosion", needs = "geology" }, -- walls break along vertical joints (joints.lua)
 	{ key = "runnels", max = 2, group = "Rock and erosion", needs = "geology" }, -- runnels and ribs down steep rock walls (runnels.lua)
 	{ key = "talus", max = 2, group = "Rock and erosion", needs = "geology" }, -- scree cones below the rock walls (detail.talus)
