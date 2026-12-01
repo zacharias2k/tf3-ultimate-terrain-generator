@@ -942,7 +942,7 @@ return {
 			inputs = {
 				assets = {
 					key = "out",
-					nodeName = "utg rocks",
+					nodeName = "New Constant map #275",
 				},
 				forest = {
 					key = "out",
