@@ -5,14 +5,13 @@ WHY (owner 2026-12-01)
   does not retreat as a smooth face: blocks fall out along the joints, so the wall edge zigzags, chimneys and gullies
   open where the joints run and towers stand between them. The runnels and the rock erosion alone give walls that
   follow the height contours too evenly.
-HOW (first, basic version)
+HOW (basic version, coarse on purpose: 45 m joints only roughened the wall faces; owner 2026-12-01)
   Two joint sets per map, at a random direction and about 70 - 110 degrees apart. Within a set the joints are parallel
-  lines SPACING metres apart, each shifted at random, slightly wavy and broken into pieces (not every joint shows
-  everywhere). On steep rock (the landform's rock mask times a slope ramp from the 4 m heights) a joint cuts a notch
-  DEPTH metres deep and about 2 x HALF_W wide into the wall; the notch fades out at the top and the foot of the wall
-  with the slope ramp and is never deeper than 60 % of the drop 12 m further down, and only joints that run roughly down the wall cut (one along the wall would leave a groove
-  that holds water). Runs before the rock erosion, so water and rockfall follow the
-  notches.
+  lines SPACING metres apart, each shifted at random, wavy and broken into pieces (not every joint shows everywhere).
+  Along a joint the rock is cut down towards the lower ground REACH metres further along the crack (at most CAP of that
+  drop, at most DEPTH metres): where a joint crosses a wall the cut eats back from the wall foot into its top, so the
+  wall edge zigzags and towers stand between the cuts. Gentle ground has no drop along the joint and keeps its shape.
+  Runs before the rock erosion, so water, rockfall and scree work on the cuts.
 USE (pipeline, before rockerosion.run)
   joints.run(H, Wf, Hf, mask, g, strength, seed, ctx)   -- strength 0: returns at once, heights untouched
 ]]
@@ -23,18 +22,18 @@ local M = {}
 local floor, sqrt, max, min, abs, cos, sin, pi = math.floor, math.sqrt, math.max, math.min, math.abs, math.cos, math.sin, math.pi
 local smoothstep = grid.smoothstep
 
-M.SPACING = 45      -- metres between the joints of a set (each shifted by up to +-JITTER of that)
+M.SPACING = 180     -- metres between the joints of a set (each shifted by up to +-JITTER of that)
 M.JITTER = 0.35
-M.HALF_W = 7        -- metres: half-width of a notch (the 4 m grid needs about 3 nodes across)
-M.DEPTH = 10        -- metres at 100 %
-M.WAVE = 6          -- metres: the joints wander sideways this much ...
-M.WAVE_WL = 180     -- ... over this wavelength
-M.GAP_WL = 250      -- metres: a joint shows in pieces about this long ...
+M.HALF_W = 25       -- metres: half-width of a cut (about 50 m across)
+M.DEPTH = 70        -- metres at 100 %: the most a cut takes ...
+M.REACH = 90        -- ... and how far along the joint it looks for lower ground (the cut eats back this far)
+M.CAP = 0.7         -- a cut takes at most this share of the drop to that lower ground
+M.DROP0 = 25        -- metres of drop within REACH where cuts start ...
+M.DROP1 = 60        -- ... and are full (gentle ground has no drop and keeps its shape)
+M.WAVE = 15         -- metres: the joints wander sideways this much ...
+M.WAVE_WL = 400     -- ... over this wavelength
+M.GAP_WL = 500      -- metres: a joint shows in pieces about this long ...
 M.GAP = -0.1        -- ... where a noise along it is above this (about 60 % of its length)
-M.DOWN = 12         -- metres down the fall line, and ...
-M.CAP = 0.6         -- ... the share of the drop there that a notch may take at most
-M.SLOPE0 = 0.7      -- m/m: walls start here (35 degrees) ...
-M.SLOPE1 = 1.2      -- ... and are fully jointed from here (50 degrees)
 
 function M.run(H, Wf, Hf, mask, g, strength, seed, ctx)
 	if not strength or strength <= 0 or not mask then return end
@@ -76,7 +75,15 @@ function M.run(H, Wf, Hf, mask, g, strength, seed, ctx)
 		return best
 	end
 	local D = M.DEPTH * strength
-	local s0, s1 = M.SLOPE0, M.SLOPE1
+	local R = M.REACH
+	local function hAt(x, y) -- bilinear on the 4 m heights (unchanged: changes go to dH)
+		local fx, fy = x / 4, y / 4
+		local ix, iy = floor(fx), floor(fy)
+		if ix < 0 or iy < 0 or ix > Wf - 2 or iy > Hf - 2 then return nil end
+		local tx, ty = fx - ix, fy - iy
+		local k = iy * Wf + ix + 1
+		return (H[k] * (1 - tx) + H[k + 1] * tx) * (1 - ty) + (H[k + Wf] * (1 - tx) + H[k + Wf + 1] * tx) * ty
+	end
 	local dH = {}
 	local rows = Hf - 4
 	for j = 2, Hf - 3 do
@@ -87,29 +94,24 @@ function M.run(H, Wf, Hf, mask, g, strength, seed, ctx)
 			local m = coarse(mask, x, y)
 			if m > 0.3 then
 				local k = row + i
-				local gx = (H[k + 2] - H[k - 2]) * 0.0625
-				local gy = (H[k + 2 * Wf] - H[k - 2 * Wf]) * 0.0625
-				local sl = sqrt(gx * gx + gy * gy)
-				if sl > s0 then
-					local w = smoothstep(0.3, 0.8, m) * smoothstep(s0, s1, sl)
-					-- only joints that run down the wall cut chimneys; one along the wall would leave a groove that
-					-- holds water (weight by how well the joint follows the fall line)
-					local q = 0
-					for n = 1, 2 do
-						local st = sets[n]
-						local al = smoothstep(0.35, 0.75, abs(-st.s * gx + st.c * gy) / sl)
-						if al > 0 then q = max(q, al * notch(st, x, y)) end
-					end
+				local cut = 0
+				for n = 1, 2 do
+					local st = sets[n]
+					local q = notch(st, x, y)
 					if q > 0 then
-						-- never deeper than most of the drop to the ground DOWN metres down the fall line: at the foot of
-						-- the wall the notch runs out instead of ending in a hollow
-						local di = floor(i - gx / sl * M.DOWN / 4 + 0.5)
-						local dj = floor(j - gy / sl * M.DOWN / 4 + 0.5)
-						local cap = 0
-						if di >= 0 and di < Wf and dj >= 0 and dj < Hf then cap = max(0, (H[k] - H[dj * Wf + di + 1]) * M.CAP) end
-						dH[k] = -min(D * w * q, cap)
+						-- lower ground along the joint, either way: the cut follows the crack, from the wall foot back
+						-- into the top of the wall; a joint along the contour finds no drop and cuts nothing
+						local tx, ty = -st.s * R, st.c * R
+						local ha, hb = hAt(x + tx, y + ty), hAt(x - tx, y - ty)
+						local low = min(ha or H[k], hb or H[k])
+						local drop = H[k] - low
+						if drop > M.DROP0 then
+							local c = q * smoothstep(M.DROP0, M.DROP1, drop) * min(D, M.CAP * drop)
+							if c > cut then cut = c end
+						end
 					end
 				end
+				if cut > 0 then dH[k] = -cut * smoothstep(0.3, 0.8, m) end
 			end
 		end
 		if ctx and ctx.progress and (j - 2) % 256 == 0 then ctx.progress((j - 2) / rows) end
