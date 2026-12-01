@@ -534,7 +534,7 @@ return {
 				params = { 
 					dither = true,
 					key = "layer_3",
-					materialType = "ultimate_terrain_generator::/terrain/materials/utg_rock_light/utg_rock_light.tmat",
+					materialType = "ultimate_terrain_generator::/terrain/materials/utg_rock_t1/utg_rock_t1.tmat",
 					order = 2000,
 				},
 				position = { 0.157188, -0.0170833, },
@@ -1714,31 +1714,31 @@ return {
 			{ 
 				color = { 0.01, 0.1, 0.2, 0.6, },
 				inputs = { 
-					material = { key = "out", nodeName = "utg rock light b mask", },
+					material = { key = "out", nodeName = "utg test mask 2", },
 				},
 				layerType = "material_index_output",
 				name = "utg rock light b",
-				params = { dither = true, key = "utg_rock_light_b", materialType = "ultimate_terrain_generator::/terrain/materials/utg_rock_light_b/utg_rock_light_b.tmat", order = 2050, },
+				params = { dither = true, key = "utg_rock_light_b", materialType = "ultimate_terrain_generator::/terrain/materials/utg_rock_t2/utg_rock_t2.tmat", order = 2050, },
 				position = { 0.22, -0.13, },
 			},
 			{ 
 				color = { 0.01, 0.1, 0.2, 0.6, },
 				inputs = { 
-					material = { key = "out", nodeName = "utg rock dark mask", },
+					material = { key = "out", nodeName = "utg test mask 3", },
 				},
 				layerType = "material_index_output",
 				name = "utg rock dark",
-				params = { dither = true, key = "utg_rock_dark", materialType = "ultimate_terrain_generator::/terrain/materials/utg_rock_dark/utg_rock_dark.tmat", order = 2060, },
+				params = { dither = true, key = "utg_rock_dark", materialType = "ultimate_terrain_generator::/terrain/materials/utg_rock_t3/utg_rock_t3.tmat", order = 2060, },
 				position = { 0.22, -0.12, },
 			},
 			{ 
 				color = { 0.01, 0.1, 0.2, 0.6, },
 				inputs = { 
-					material = { key = "out", nodeName = "utg rock dark b mask", },
+					material = { key = "out", nodeName = "utg test mask 4", },
 				},
 				layerType = "material_index_output",
 				name = "utg rock dark b",
-				params = { dither = true, key = "utg_rock_dark_b", materialType = "ultimate_terrain_generator::/terrain/materials/utg_rock_dark_b/utg_rock_dark_b.tmat", order = 2061, },
+				params = { dither = true, key = "utg_rock_dark_b", materialType = "ultimate_terrain_generator::/terrain/materials/utg_rock_t4/utg_rock_t4.tmat", order = 2061, },
 				position = { 0.22, -0.14, },
 			},
 			{ 
@@ -1816,6 +1816,13 @@ return {
 				},
 				position = { 0.26, -0.17, },
 			},
+			{ color = { 0.01, 0.1, 0.2, 0.6, }, inputs = { seed = { key = "seed", nodeName = "data_gen", }, }, layerType = "fractal_noise_map", name = "utg test noise", params = { frequency = 0.0005, gain = 0.5, lacunarity = 3, numOctaves = 2, }, position = { 0.3, -0.25, }, },
+			{ color = { 0.01, 0.1, 0.2, 0.6, }, inputs = { in1 = { key = "out", nodeName = "utg test noise", }, }, layerType = "map_clamp_map", name = "utg test zone 2", params = { clamp = true, from_x = -0.2, from_y = -0.18, to_x = 0, to_y = 1, }, position = { 0.3, -0.25, }, },
+			{ color = { 0.01, 0.1, 0.2, 0.6, }, inputs = { in1 = { key = "out", nodeName = "New Compare map #85", }, in2 = { key = "out", nodeName = "utg test zone 2", }, }, layerType = "mul_map", name = "utg test mask 2", params = { }, position = { 0.3, -0.25, }, },
+			{ color = { 0.01, 0.1, 0.2, 0.6, }, inputs = { in1 = { key = "out", nodeName = "utg test noise", }, }, layerType = "map_clamp_map", name = "utg test zone 3", params = { clamp = true, from_x = 0, from_y = 0.02, to_x = 0, to_y = 1, }, position = { 0.3, -0.25, }, },
+			{ color = { 0.01, 0.1, 0.2, 0.6, }, inputs = { in1 = { key = "out", nodeName = "New Compare map #85", }, in2 = { key = "out", nodeName = "utg test zone 3", }, }, layerType = "mul_map", name = "utg test mask 3", params = { }, position = { 0.3, -0.25, }, },
+			{ color = { 0.01, 0.1, 0.2, 0.6, }, inputs = { in1 = { key = "out", nodeName = "utg test noise", }, }, layerType = "map_clamp_map", name = "utg test zone 4", params = { clamp = true, from_x = 0.2, from_y = 0.22, to_x = 0, to_y = 1, }, position = { 0.3, -0.25, }, },
+			{ color = { 0.01, 0.1, 0.2, 0.6, }, inputs = { in1 = { key = "out", nodeName = "New Compare map #85", }, in2 = { key = "out", nodeName = "utg test zone 4", }, }, layerType = "mul_map", name = "utg test mask 4", params = { }, position = { 0.3, -0.25, }, },
 		},
 		previewSeed = "",
 		snapPoints = { 
