@@ -1620,27 +1620,7 @@ return {
 			{ 
 				color = { 0.01, 0.1, 0.2, 0.6, },
 				inputs = { 
-				},
-				layerType = "constant_pointcloud",
-				name = "utg band steps",
-				params = { values = { { -1000, 0, }, }, },
-				position = { 0.22, -0.11, },
-			},
-			{ 
-				color = { 0.01, 0.1, 0.2, 0.6, },
-				inputs = { 
 					in1 = { key = "out", nodeName = "utg tilted height", },
-					steps = { key = "out", nodeName = "utg band steps", },
-				},
-				layerType = "pwconst_map",
-				name = "utg bands",
-				params = {  },
-				position = { 0.22, -0.11, },
-			},
-			{ 
-				color = { 0.01, 0.1, 0.2, 0.6, },
-				inputs = { 
-					in1 = { key = "out", nodeName = "hm_in", },
 				},
 				layerType = "map_clamp_map",
 				name = "utg core",
@@ -1651,17 +1631,6 @@ return {
 				color = { 0.01, 0.1, 0.2, 0.6, },
 				inputs = { 
 					in1 = { key = "out", nodeName = "utg core", },
-					in2 = { key = "out", nodeName = "utg bands", },
-				},
-				layerType = "add_map",
-				name = "utg core bands",
-				params = {  },
-				position = { 0.22, -0.12, },
-			},
-			{ 
-				color = { 0.01, 0.1, 0.2, 0.6, },
-				inputs = { 
-					in1 = { key = "out", nodeName = "utg core bands", },
 				},
 				layerType = "map_clamp_map",
 				name = "utg dark select",
