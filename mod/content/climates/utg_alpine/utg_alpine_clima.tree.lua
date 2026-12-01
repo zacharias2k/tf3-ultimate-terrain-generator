@@ -1153,7 +1153,7 @@ return {
 				params = { 
 					dither = true,
 					key = "snow",
-					materialType = "::/terrain/materials/snow_01/snow_01.tmat",
+					materialType = "ultimate_terrain_generator::/terrain/materials/utg_snow/utg_snow.tmat",
 					order = 12000,
 				},
 				position = { 0.14877, -0.109211, },
