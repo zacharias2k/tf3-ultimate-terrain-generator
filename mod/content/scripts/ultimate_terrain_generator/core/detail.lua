@@ -642,6 +642,7 @@ end
   ground steeper than the cone, and everything above the wall's foot, is untouched. Only raises (no puddles). ]]
 M.TALUS_SLOPE = 0.62 -- m/m: angle of repose
 M.TALUS_MAX = 25     -- metres: thickest scree (times the strength)
+M.TALUS_RUN = 150   -- metres (x sqrt(strength)): scree thins out to nothing this far from its wall
 M.TALUS_TOP = 0.5    -- share of the wall's height the talus reaches up the wall (times the strength)
 function M.talus(H, Wf, Hf, walls, strength, ctx)
 	if not walls or strength <= 0 then return end
@@ -660,7 +661,7 @@ function M.talus(H, Wf, Hf, walls, strength, ctx)
 				if ii >= 0 and ii < w and jj >= 0 and jj < h then lo = min(lo, at(ii, jj)) end
 			end
 		end
-		T[k] = lo + M.TALUS_TOP * min(2, strength) * wh
+		T[k] = lo + min(1, M.TALUS_TOP * strength) * wh -- (up to the wall's top at most)
 		any = true
 	end
 	if not any then return end
@@ -670,7 +671,7 @@ function M.talus(H, Wf, Hf, walls, strength, ctx)
 	-- they lie below (through ridges); its thickness is capped
 	local j0, j1 = h, -1
 	for k in pairs(WH) do local j = floor((k - 1) / w); j0, j1 = min(j0, j), max(j1, j) end
-	local reach = floor(400 / 16)
+	local reach = floor(400 * max(1, math.sqrt(strength)) / 16)
 	j0, j1 = max(0, j0 - reach), min(h - 1, j1 + reach)
 	local G, ok = {}, {}
 	-- the ground on the 16 m grid, one row beyond the band each way (the slope below reads it; at() per read cost seconds)
@@ -688,6 +689,38 @@ function M.talus(H, Wf, Hf, walls, strength, ctx)
 		local t = (sl - 0.7 * M.TALUS_SLOPE) / (0.3 * M.TALUS_SLOPE)
 		t = t < 0 and 0 or (t > 1 and 1 or t)
 		ok[k] = 1 - t * t * (3 - 2 * t)
+	end
+	-- scree thins out away from its wall (TALUS_RUN metres x sqrt(strength) to nothing): cones of both sides met in the
+	-- middle of a valley and piled up to a ridge there (owner 2026-12-01, Scree 1000 %)
+	do
+		local D = {}
+		local big = 1e9
+		for k = j0 * w + 1, (j1 + 1) * w do D[k] = WH[k] and 0 or big end
+		for _ = 1, 2 do
+			for j = j0, j1 do for i = 0, w - 1 do
+				local k = j * w + i + 1
+				local v = D[k]
+				if i > 0 and D[k - 1] + 16 < v then v = D[k - 1] + 16 end
+				if j > j0 and D[k - w] + 16 < v then v = D[k - w] + 16 end
+				if j > j0 and i > 0 and D[k - w - 1] + 22.6 < v then v = D[k - w - 1] + 22.6 end
+				if j > j0 and i < w - 1 and D[k - w + 1] + 22.6 < v then v = D[k - w + 1] + 22.6 end
+				D[k] = v
+			end end
+			for j = j1, j0, -1 do for i = w - 1, 0, -1 do
+				local k = j * w + i + 1
+				local v = D[k]
+				if i < w - 1 and D[k + 1] + 16 < v then v = D[k + 1] + 16 end
+				if j < j1 and D[k + w] + 16 < v then v = D[k + w] + 16 end
+				if j < j1 and i < w - 1 and D[k + w + 1] + 22.6 < v then v = D[k + w + 1] + 22.6 end
+				if j < j1 and i > 0 and D[k + w - 1] + 22.6 < v then v = D[k + w - 1] + 22.6 end
+				D[k] = v
+			end end
+		end
+		local run = M.TALUS_RUN * math.sqrt(max(1, strength))
+		for k = j0 * w + 1, (j1 + 1) * w do
+			local f = 1 - D[k] / run
+			ok[k] = ok[k] * (f > 0 and f * f or 0)
+		end
 	end
 	for _ = 1, 2 do
 		for j = j0, j1 do
@@ -753,7 +786,7 @@ function M.talus(H, Wf, Hf, walls, strength, ctx)
 	end
 	for _ = 1, 2 do blur3(T); blur3(ok) end
 	-- add it at 4 m (bilinear), only where it lies above the ground, at most TALUS_MAX thick
-	local cap = M.TALUS_MAX * min(2, strength)
+	local cap = M.TALUS_MAX * min(10, strength)
 	for jt = j0, j1 do
 		local ja = min(jt + 1, h - 1)
 		for it = 0, w - 1 do

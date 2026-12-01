@@ -41,6 +41,9 @@ local detail = require(P .. "detail.lua")
 local geology = require(P .. "geology.lua")
 local runnels = require(P .. "runnels.lua")
 local joints = require(P .. "joints.lua")
+local cirques = require(P .. "cirques.lua")
+local sediment = require(P .. "sediment.lua")
+local scree = require(P .. "scree.lua")
 local rockerosion = require(P .. "rockerosion.lua")
 local report = require(P .. "report.lua")
 
@@ -70,7 +73,8 @@ M.PIT_DEPTH = 0.5               -- organisation-field units: shallower pits are 
 -- 1 = as designed, clamped to 0 .. max. Order = Studio order; group = the Studio's heading above the slider; needs = the
 -- preset key the slider's effect needs (shapes TYPES[].preset): the Studio hides it on map types without that key.
 -- effects that follow the Rock beds slider (no slider of their own; owner 2026-12-01): key = default switch
-M.FOLLOW_STRATA = { joints = 1, bedThickness = 1 }
+M.OLD_TALUS = false
+M.FOLLOW_STRATA = { joints = 1, bedThickness = 1, cirques = 1, sediment = 1 } -- (cirques follow Glaciers, not Rock beds)
 
 M.TUNE = {
 	{ key = "height", max = 2, group = "Landscape" },     -- overall height: the Relief target (landform.RELIEF_P99), hills included
@@ -85,7 +89,7 @@ M.TUNE = {
 	{ key = "strata", max = 2, group = "Rock and erosion", needs = "geology" }, -- rock beds: hard beds stand as walls, soft beds weather back (detail.lua)
 	{ key = "runnels", max = 2, group = "Rock and erosion", needs = "geology" }, -- runnels and ribs down steep rock walls (runnels.lua)
 	{ key = "rockFolding", max = 2.5, count = 4, zero = true, group = "Rock and erosion", needs = "geology" }, -- deformation events: 4 x this (0 .. 10; the Studio shows the count; geology.lua, detail.lua)
-	{ key = "talus", max = 2, group = "Rock and erosion", needs = "geology" }, -- scree cones below the rock walls (detail.talus)
+	{ key = "talus", max = 3, group = "Rock and erosion", needs = "geology" }, -- scree cones below the rock walls (detail.talus)
 	{ key = "glacier", max = 2, group = "Rock and erosion", needs = "glacier" }, -- ice-age glaciers: troughs, cirques (glacier.lua)
 	{ key = "passHeight", max = 2, group = "Passes", needs = "passes" }, -- how high the pass cols lie (0 = as before)
 	{ key = "passValleys", max = 1, group = "Passes", needs = "passNotch" }, -- routes climb two valleys to a col instead of a cut (passes.trace; 0 = cut)
@@ -205,8 +209,17 @@ function M.run(settings, map, hooks)
 			runnels.run(H, Wf, Hf, lf.strata, shape.K, g, s.tune.runnels, s.seed, ctx)
 		end
 	end
+	-- cirques (cirques.lua): on the finished rock, before the scree (their back walls shed scree too); they follow
+	-- Glaciers (internal switch tune.cirques)
+	local gl = (shape.preset.glacier or 0) * s.tune.glacier
+	if gl > 0 and s.tune.cirques > 0 then
+		ctx.note("Grinding out the cirques")
+		cirques.run(H, Wf, Hf, walls, gl * s.tune.cirques, s.seed, ctx)
+	end
 	ctx.note("Piling up the scree")
-	detail.talus(H, Wf, Hf, walls, s.tune.talus, ctx)
+	-- (rockfall from all steep ground, scree.lua; detail.talus drew cones from the rock-step walls only and piled them
+	--  up to hills where they met - owner 2026-12-01. M.OLD_TALUS = true brings it back)
+	if M.OLD_TALUS then detail.talus(H, Wf, Hf, walls, s.tune.talus, ctx) else scree.run(H, Wf, Hf, s.tune.talus, ctx) end
 	stage("detail")
 	ctx.note("Cutting the river beds")
 	detail.carve(H, Wf, Hf, paths, ctx)
@@ -214,6 +227,12 @@ function M.run(settings, map, hooks)
 	-- always pass end to end, whatever the coarse cell does to a throat
 	if shape.lanes then detail.carve(H, Wf, Hf, shape.lanes, ctx) end
 	stage("carve")
+	-- sediment (sediment.lua): small closed hollows fill with sand and gravel up to their spill point (owner
+	-- 2026-12-01: holes and puddles left by the rock and ice steps); internal switch tune.sediment
+	if s.tune.sediment > 0 and lf.strata then
+		ctx.note("Filling the hollows with sediment")
+		sediment.run(H, Wf, Hf, s.tune.sediment, ctx, s.tune.talus) -- (the scree ramps grow with Scree)
+	end
 
 	-- (shape.strait: the strait's axis, Sea Strait only; the report measures its crossings along it)
 	ctx.note("Measuring the map")
