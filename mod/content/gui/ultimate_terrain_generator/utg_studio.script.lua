@@ -1060,43 +1060,6 @@ end
 -- base map editor saves its town and industry lists: userdata/<folder>/<name>.lua). The file is a Lua table
 -- { lines = { "[time] [UTG] ...", ... } }; an offline tool reads it like stdout.txt.
 local LOG_FOLDER = "heightmaps"
--- Debug: Reload code (owner 2026-12-01). Drops UTG's Lua modules from the require cache and loads them again, so a
--- changed terrain core (git pull while the game runs) is used by the next Generate without restarting the game.
--- Only Lua: the climate, its node trees, materials and textures are game resources, loaded when the map starts.
--- Works only if the game keeps its require cache in package.loaded; otherwise it says so and changes nothing.
-local function reloadCode(setStatus)
-	local pl = type(package) == "table" and package.loaded or nil
-	if type(pl) ~= "table" then
-		setStatus("Reload code: not possible here (the game has no package.loaded); restart the game instead.")
-		return
-	end
-	local prefix = "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/"
-	local names = {}
-	for k in pairs(pl) do
-		if type(k) == "string" and k:sub(1, #prefix) == prefix then names[#names + 1] = k end
-	end
-	if #names == 0 then
-		setStatus("Reload code: the game keeps its own module cache, nothing to reload; restart the game instead.")
-		return
-	end
-	local old = {}
-	for _, k in ipairs(names) do old[k] = pl[k]; pl[k] = nil end
-	local ok, err = pcall(function()
-		local p2 = require(CORE .. "pipeline.lua")
-		local r2 = require(CORE .. "report.lua")
-		local s2 = require(CORE .. "shapes.lua")
-		local c2 = require(CORE .. "climate.lua")
-		local e2 = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/studio/engine_generators.lua"
-		pipeline, report, shapes, climates, eg = p2, r2, s2, c2, e2
-	end)
-	if not ok then
-		for k, v in pairs(old) do pl[k] = v end -- a broken file: keep running the old code
-		setStatus("Reload code failed, the old code stays: " .. tostring(err))
-		return
-	end
-	setStatus("Reload code: " .. #names .. " modules reloaded. The next Generate uses them.")
-end
-
 local function saveLog(setStatus, name)
 	name = name or ("utg_log_" .. newId())
 	out(string.format("Log saved as %s/%s.lua (%d lines before this one)", LOG_FOLDER, name, #LOG_LINES))
@@ -1841,10 +1804,6 @@ local StudioPanel = react.RegisterRecipe("UtgStudioPanel", function(params)
 		debugRow[#debugRow + 1] = button("Save log", function()
 			guarded("Save log", function() saveLog(setStatus) end, setStatus)
 		end, "secondary")
-		debugRow[#debugRow + 1] = button("Reload code", function()
-			guarded("Reload code", function() reloadCode(setStatus) end, setStatus)
-		end, "secondary", not busy,
-			T("Loads UTG's terrain code again (after a git pull), without restarting the game. Not the climate or textures."))
 		return debugRow
 	end
 
