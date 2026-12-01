@@ -24,7 +24,9 @@ M.MARGIN = 128      -- metres
 M.FILL_MAX = 30     -- metres: deeper hollows are filled only this far (x strength)
 M.BIG = 2000        -- nodes (4 m): below-0 regions this large are water, not hollows (a puddle is up to 50 x 64 m^2)
 M.SCREE_SLOPE = 0.62 -- m/m: scree ramps against the walls (angle of repose, as detail.TALUS_SLOPE) ...
-M.SCREE_UP = 15     -- ... up to this far above the fill's level (x strength)
+M.SCREE_UP = 0      -- (no longer used: the scree fills up to the fill's level, never above)
+M.LOW = 25          -- metres: hollows with their spill point below this are always filled to the brim (puddles)
+M.FILL_SHARE = 0.6  -- share of a hollow's depth filled where no scree ramp reaches (x Scree, at most all)
 M.FALL = 0.06       -- metres per node (1.5 %): the fill falls towards its spill point like a scree fan (0.002 looked
                     -- like a level gravel lake, owner 2026-12-01)
 
@@ -183,7 +185,15 @@ function M.run(H, Wf, Hf, strength, ctx, scree)
 					for i = ti, min(Wf - 1, ti + T - 1) do
 						local k = row + i
 						local f = F[k]
-						if f then H[k] = max(f, min(C[k], f + up)) end
+						-- fill, never raise: the scree surface (falling from the walls) up to the fill's level at most, so
+						-- the hollow fills from its walls inwards and stays lowest in the middle (owner 2026-12-01: 'fill, not
+						-- raise'); where the scree does not reach, the rest of the hollow is filled up to FILL_SHARE of the
+						-- way (more with more scree), so no closed pit is left deeper than the remainder
+						if f then
+							local share = f < M.LOW and 1 or min(1, M.FILL_SHARE * max(1, scree or 1)) -- (low hollows: puddles)
+							local fl = H[k] + (f - H[k]) * share
+							H[k] = max(H[k], min(f, max(C[k], fl)))
+						end
 					end
 				end
 			end

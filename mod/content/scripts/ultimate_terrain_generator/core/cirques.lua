@@ -61,6 +61,7 @@ M.OUT_D = 0.12      -- ... and this x the radius deep at the outlet (x strength)
 M.KEEP = 5          -- metres: nothing is carved below this (no puddles by the water)
 M.WALL_DROP = 8     -- metres: cells lowered this much on ground steeper than WALL_SLOPE feed the scree
 M.WALL_SLOPE = 1.0
+M.WALL_BASE = 5     -- nodes (4 m): the wall slope is measured over this many either way (20 m)
 
 -- binary heap of (key, value)
 local function heapPush(hk, hv, k, v)
@@ -160,6 +161,7 @@ function M.run(H, Wf, Hf, walls, strength, seed, ctx)
 	--     above the snow line, melts below; where enough ice flows, the valley gets a U-shaped trough. Carved on the
 	--     filled surface (no pit is deepened), applied to the 4 m heights as a lowering only (bilinear)
 	local tr = {}
+	local H0 = {} -- the 4 m heights before the ice (lowered nodes only): new walls shed scree
 	if M.TROUGHS then
 		local Hc, sea, water, chan, ordUp = {}, {}, {}, {}, {}
 		for k = 1, n do Hc[k] = Fz[k]; sea[k] = not land(k); water[k] = false; chan[k] = land(k) end
@@ -194,6 +196,7 @@ function M.run(H, Wf, Hf, walls, strength, seed, ctx)
 							-- (a little of the detail stays: polished rock, not plastic)
 							local Gi = (Fz[k] * (1 - tx) + Fz[k + 1] * tx) * (1 - ty) + (Fz[k + w] * (1 - tx) + Fz[k + w + 1] * tx) * ty
 							local z2 = min(H[q], T + M.KEEP_DETAIL * (H[q] - Gi))
+							if not H0[q] then H0[q] = H[q] end
 							H[q] = max(min(H[q], M.KEEP), z1 + wpol * (z2 - z1))
 						end
 					end
@@ -289,7 +292,6 @@ function M.run(H, Wf, Hf, walls, strength, seed, ctx)
 
 	-- 3. shape on the 4 m grid
 	local wob = noise.perlin(noise.derive(seed, "cirques"))
-	local H0 = {}
 	for pass = 1, M.GROW_PASSES do
 		local dH = {}
 		for _, c in ipairs(cs) do
@@ -374,13 +376,18 @@ function M.run(H, Wf, Hf, walls, strength, seed, ctx)
 			if z0 - H[k] > M.WALL_DROP then
 				local i, j = (k - 1) % Wf, floor((k - 1) / Wf)
 				if i > 0 and j > 0 and i < Wf - 1 and j < Hf - 1 then
-					local gx, gy = (H[k + 1] - H[k - 1]) / 8, (H[k + Wf] - H[k - Wf]) / 8
+					-- (a real wall, not a bump on the floor: steep over WALL_BASE metres either way; bumps on trough floors
+					--  fed scree cones that piled up to humps in the middle of the troughs)
+					local b = M.WALL_BASE
+					if i >= b and j >= b and i < Wf - b and j < Hf - b then
+					local gx, gy = (H[k + b] - H[k - b]) / (8 * b), (H[k + b * Wf] - H[k - b * Wf]) / (8 * b)
 					if sqrt(gx * gx + gy * gy) > M.WALL_SLOPE then
 						local ci, cj = floor(i / 4), floor(j / 4)
 						if ci < ww and cj < wh then
 							local wk = cj * ww + ci + 1
 							WH[wk] = max(WH[wk] or 0, min(80, z0 - H[k]))
 						end
+					end
 					end
 				end
 			end
