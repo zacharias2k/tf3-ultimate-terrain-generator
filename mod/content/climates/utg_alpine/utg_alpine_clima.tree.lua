@@ -1832,6 +1832,10 @@ return {
 			{ color = { 0.01, 0.1, 0.2, 0.6, }, inputs = { in1 = { key = "out", nodeName = "New Compare map #85", }, in2 = { key = "out", nodeName = "utg test accent zone", }, }, layerType = "mul_map", name = "utg test mask accent", params = { }, position = { 0.32, -0.26, }, },
 			{ color = { 0.01, 0.1, 0.2, 0.6, }, inputs = { in1 = { key = "out", nodeName = "utg tilted height", }, }, layerType = "map_clamp_map", name = "utg test low zone", params = { clamp = true, from_x = 450, from_y = 650, to_x = 1, to_y = 0, }, position = { 0.32, -0.26, }, },
 			{ color = { 0.01, 0.1, 0.2, 0.6, }, inputs = { in1 = { key = "out", nodeName = "New Compare map #85", }, in2 = { key = "out", nodeName = "utg test low zone", }, }, layerType = "mul_map", name = "utg test mask low", params = { }, position = { 0.32, -0.26, }, },
+			{ color = { 0.01, 0.1, 0.2, 0.6, }, inputs = { seed = { key = "seed", nodeName = "data_gen", }, }, layerType = "fractal_noise_map", name = "utg snow b noise", params = { frequency = 0.002, gain = 0.5, lacunarity = 3, numOctaves = 3, }, position = { 0.34, -0.27, }, },
+			{ color = { 0.01, 0.1, 0.2, 0.6, }, inputs = { in1 = { key = "out", nodeName = "utg snow b noise", }, }, layerType = "map_clamp_map", name = "utg snow b zone", params = { clamp = true, from_x = -0.04, from_y = 0.04, to_x = 0, to_y = 1, }, position = { 0.34, -0.27, }, },
+			{ color = { 0.01, 0.1, 0.2, 0.6, }, inputs = { in1 = { key = "out", nodeName = "Compare map #151", }, in2 = { key = "out", nodeName = "utg snow b zone", }, }, layerType = "mul_map", name = "utg snow b mask", params = { }, position = { 0.34, -0.27, }, },
+			{ color = { 0.01, 0.1, 0.2, 0.6, }, inputs = { material = { key = "out", nodeName = "utg snow b mask", }, }, layerType = "material_index_output", name = "utg snow b", params = { dither = true, key = "utg_snow_b", materialType = "ultimate_terrain_generator::/terrain/materials/utg_snow_b/utg_snow_b.tmat", order = 12001, }, position = { 0.34, -0.27, }, },
 		},
 		previewSeed = "",
 		snapPoints = { 

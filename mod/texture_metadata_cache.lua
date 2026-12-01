@@ -246,5 +246,29 @@ return {
 			numMipmaps = 1,
 			numStrippedMipmaps = 0,
 		},
+		[ "terrain/materials/utg_snow_b/tex/utg_snow_b_alb.dds" ] = { 
+			channels = 4,
+			extent = { 4096, 4096, },
+			numMipmaps = 13,
+			numStrippedMipmaps = 0,
+		},
+		[ "terrain/materials/utg_snow_b/tex/utg_snow_b_mgah.dds" ] = { 
+			channels = 4,
+			extent = { 2048, 2048, },
+			numMipmaps = 12,
+			numStrippedMipmaps = 0,
+		},
+		[ "terrain/materials/utg_snow_b/tex/utg_snow_b_nrm.dds" ] = { 
+			channels = 4,
+			extent = { 4096, 4096, },
+			numMipmaps = 13,
+			numStrippedMipmaps = 0,
+		},
+		[ "terrain/materials/utg_snow_b/utg_snow_b@2x.tga" ] = { 
+			channels = 4,
+			extent = { 240, 150, },
+			numMipmaps = 1,
+			numStrippedMipmaps = 0,
+		},
 }
 end
