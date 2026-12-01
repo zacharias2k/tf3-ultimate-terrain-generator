@@ -40,6 +40,7 @@ local landform = require(P .. "landform.lua")
 local detail = require(P .. "detail.lua")
 local geology = require(P .. "geology.lua")
 local runnels = require(P .. "runnels.lua")
+local joints = require(P .. "joints.lua")
 local rockerosion = require(P .. "rockerosion.lua")
 local report = require(P .. "report.lua")
 
@@ -79,6 +80,7 @@ M.TUNE = {
 	{ key = "geology", max = 2, group = "Rock and erosion", needs = "geology" }, -- rock hardness: bands along the range, inclusions (geology.lua)
 	{ key = "rockSteps", max = 2, group = "Rock and erosion", needs = "geology" }, -- rock walls where hard rock lies above softer rock (detail.lua)
 	{ key = "strata", max = 2, group = "Rock and erosion", needs = "geology" }, -- rock beds: hard beds stand as walls, soft beds weather back (detail.lua)
+	{ key = "joints", max = 2, group = "Rock and erosion", needs = "geology" }, -- walls break along vertical joints (joints.lua)
 	{ key = "runnels", max = 2, group = "Rock and erosion", needs = "geology" }, -- runnels and ribs down steep rock walls (runnels.lua)
 	{ key = "talus", max = 2, group = "Rock and erosion", needs = "geology" }, -- scree cones below the rock walls (detail.talus)
 	{ key = "glacier", max = 2, group = "Rock and erosion", needs = "glacier" }, -- ice-age glaciers: troughs, cirques (glacier.lua)
@@ -183,6 +185,10 @@ function M.run(settings, map, hooks)
 	ctx.note("Adding surface detail and gullies")
 	local H, walls = detail.upsample(lf.h, g, Wf, Hf, lf.kind, s, shape.preset, s.seed, ctx, lf.rough, lf.steps, lf.K, nil, lf.strata, lf.strataSl, shape.phi)
 	if lf.strata then
+		if s.tune.joints > 0 then
+			ctx.note("Cracking the walls along their joints")
+			joints.run(H, Wf, Hf, lf.strata, g, s.tune.joints, s.seed, ctx)
+		end
 		ctx.note("Weathering the rock")
 		rockerosion.run(H, Wf, Hf, lf.strata, shape.K, g, s, s.seed, ctx)
 		if s.tune.runnels > 0 then
