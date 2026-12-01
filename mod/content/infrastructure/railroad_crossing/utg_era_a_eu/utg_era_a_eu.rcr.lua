@@ -1,4 +1,4 @@
--- Copy of the game's European level crossing for UTG's own climate "Temperate (Alpine rock)": crossings are
+-- Copy of the game's European level crossing for UTG's own climate "Alpine": crossings are
 -- listed per climate, and without one building a road across a railway crashed the game (2026-12-01).
 function data()
 return {
