@@ -70,7 +70,7 @@ M.PIT_DEPTH = 0.5               -- organisation-field units: shallower pits are 
 -- 1 = as designed, clamped to 0 .. max. Order = Studio order; group = the Studio's heading above the slider; needs = the
 -- preset key the slider's effect needs (shapes TYPES[].preset): the Studio hides it on map types without that key.
 -- effects that follow the Rock beds slider (no slider of their own; owner 2026-12-01): key = default switch
-M.FOLLOW_STRATA = { joints = 1, bedThickness = 1, bedChaos = 1 }
+M.FOLLOW_STRATA = { joints = 1, bedThickness = 1 }
 
 M.TUNE = {
 	{ key = "height", max = 2, group = "Landscape" },     -- overall height: the Relief target (landform.RELIEF_P99), hills included
@@ -84,6 +84,7 @@ M.TUNE = {
 	{ key = "rockSteps", max = 2, group = "Rock and erosion", needs = "geology" }, -- rock walls where hard rock lies above softer rock (detail.lua)
 	{ key = "strata", max = 2, group = "Rock and erosion", needs = "geology" }, -- rock beds: hard beds stand as walls, soft beds weather back (detail.lua)
 	{ key = "runnels", max = 2, group = "Rock and erosion", needs = "geology" }, -- runnels and ribs down steep rock walls (runnels.lua)
+	{ key = "rockFolding", max = 2.5, count = 4, zero = true, group = "Rock and erosion", needs = "geology" }, -- deformation events: 4 x this (0 .. 10; the Studio shows the count; geology.lua, detail.lua)
 	{ key = "talus", max = 2, group = "Rock and erosion", needs = "geology" }, -- scree cones below the rock walls (detail.talus)
 	{ key = "glacier", max = 2, group = "Rock and erosion", needs = "glacier" }, -- ice-age glaciers: troughs, cirques (glacier.lua)
 	{ key = "passHeight", max = 2, group = "Passes", needs = "passes" }, -- how high the pass cols lie (0 = as before)
@@ -163,7 +164,7 @@ function M.run(settings, map, hooks)
 	-- it was tuned on; other types got puddles from the steeper hard rock)
 	if s.tune.geology > 0 and shape.preset.geology then
 		ctx.note("Folding the rock layers")
-		shape.K, shape.phi = geology.build(shape, g, s.seed, ctx)
+		shape.K, shape.phi = geology.build(shape, g, s.seed, ctx, s.tune.rockFolding)
 		shape.geo = s.tune.geology
 	end
 	stage("shape")
