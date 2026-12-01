@@ -70,7 +70,7 @@ M.PIT_DEPTH = 0.5               -- organisation-field units: shallower pits are 
 -- 1 = as designed, clamped to 0 .. max. Order = Studio order; group = the Studio's heading above the slider; needs = the
 -- preset key the slider's effect needs (shapes TYPES[].preset): the Studio hides it on map types without that key.
 -- effects that follow the Rock beds slider (no slider of their own; owner 2026-12-01): key = default switch
-M.FOLLOW_STRATA = { joints = 1, bedThickness = 1 }
+M.FOLLOW_STRATA = { joints = 1, bedThickness = 1, bedChaos = 1 }
 
 M.TUNE = {
 	{ key = "height", max = 2, group = "Landscape" },     -- overall height: the Relief target (landform.RELIEF_P99), hills included
