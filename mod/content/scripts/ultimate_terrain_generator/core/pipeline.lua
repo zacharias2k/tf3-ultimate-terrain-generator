@@ -187,7 +187,7 @@ function M.run(settings, map, hooks)
 		rockerosion.run(H, Wf, Hf, lf.strata, shape.K, g, s, s.seed, ctx)
 		if s.tune.runnels > 0 then
 			ctx.note("Fluting the rock walls")
-			runnels.run(H, Wf, Hf, lf.strata, shape.K, g, s.tune.runnels, s.seed, ctx, nil, shape.phi)
+			runnels.run(H, Wf, Hf, lf.strata, shape.K, g, s.tune.runnels, s.seed, ctx)
 		end
 	end
 	ctx.note("Piling up the scree")
