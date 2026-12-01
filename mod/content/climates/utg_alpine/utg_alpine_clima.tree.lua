@@ -1409,7 +1409,9 @@ return {
 				position = { 0.1, -0.12, },
 			},
 			{ color = { 0.01, 0.1, 0.2, 0.6, }, inputs = { in1 = { key = "out", nodeName = "gradient_map0", }, }, layerType = "map_clamp_map", name = "utg scree slope cut", params = { clamp = true, from_x = 0.55, from_y = 0.85, to_x = 1, to_y = 0, }, position = { 0.1, -0.13, }, },
-			{ color = { 0.01, 0.1, 0.2, 0.6, }, inputs = { in1 = { key = "out", nodeName = "Compare map  #0", }, in2 = { key = "out", nodeName = "utg scree slope cut", }, }, layerType = "mul_map", name = "utg scree not on walls", params = { }, position = { 0.11, -0.13, }, },
+			{ color = { 0.01, 0.1, 0.2, 0.6, }, inputs = { in1 = { key = "out", nodeName = "gradient_map0", }, }, layerType = "map_clamp_map", name = "utg scree not on flats", params = { clamp = true, from_x = 0.03, from_y = 0.12, to_x = 0, to_y = 1, }, position = { 0.1, -0.135, }, },
+			{ color = { 0.01, 0.1, 0.2, 0.6, }, inputs = { in1 = { key = "out", nodeName = "utg scree slope cut", }, in2 = { key = "out", nodeName = "utg scree not on flats", }, }, layerType = "mul_map", name = "utg scree slope band", params = { }, position = { 0.105, -0.135, }, },
+			{ color = { 0.01, 0.1, 0.2, 0.6, }, inputs = { in1 = { key = "out", nodeName = "Compare map  #0", }, in2 = { key = "out", nodeName = "utg scree slope band", }, }, layerType = "mul_map", name = "utg scree not on walls", params = { }, position = { 0.11, -0.13, }, },
 			{ 
 				color = { 0.01, 0.1, 0.2, 0.6, },
 				inputs = { 
