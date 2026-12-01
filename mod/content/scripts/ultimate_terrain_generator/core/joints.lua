@@ -13,6 +13,8 @@ HOW (basic version, coarse on purpose: 45 m joints only roughened the wall faces
   wall edge zigzags and towers stand between the cuts. Gentle ground has no drop along the joint and keeps its shape.
   Each joint has its own width and depth (most are shallow notches, few deep cuts); the cross-section is a V, and a
   cut widens upwards like a funnel (v2's equal, straight-sided slots looked milled; owner 2026-12-01).
+  A cut needs a wall on its way down along the joint (a step of 30 m at 42 - 54 degrees): on an even slope it would
+  only cut a long scar.
   Runs before the rock erosion, so water, rockfall and scree work on the cuts.
 USE (pipeline, before rockerosion.run)
   joints.run(H, Wf, Hf, mask, g, strength, seed, ctx)   -- strength 0: returns at once, heights untouched
@@ -36,6 +38,8 @@ M.WIDTH = { 0.4, 1.5 } -- each joint's width, times HALF_W
 M.DEPTH_MIN = 0.15  -- each joint's depth: DEPTH_MIN .. 1 (squared: most stay shallow)
 M.FUNNEL = 0.35     -- width at the wall foot (share of the full width) ...
 M.FUNNEL_H = 150    -- ... full width this many metres of drop higher up
+M.WALL_STEP = 30    -- metres: the way down along a joint is checked in steps of this ...
+M.WALL_G = { 0.9, 1.4 } -- ... and a step this steep (42 .. 54 degrees) makes it a wall (cuts from none to full)
 M.WAVE = 15         -- metres: the joints wander sideways this much ...
 M.WAVE_WL = 400     -- ... over this wavelength
 M.GAP_WL = 500      -- metres: a joint shows in pieces about this long ...
@@ -114,14 +118,29 @@ function M.run(H, Wf, Hf, mask, g, strength, seed, ctx)
 					-- into the top of the wall; a joint along the contour finds no drop and cuts nothing
 					local tx, ty = -st.s * R, st.c * R
 					local ha, hb = hAt(x + tx, y + ty), hAt(x - tx, y - ty)
+					local sg = 1
+					if (hb or H[k]) < (ha or H[k]) then sg = -1 end
 					local low = min(ha or H[k], hb or H[k])
 					local drop = H[k] - low
+					-- only where the way down along the joint crosses a wall: the steepest WALL_STEP metres of it must
+					-- reach WALL_G (a joint down an even slope cut a long scar into it; owner 2026-12-01)
+					local wall = 0
 					if drop > M.DROP0 then
+						local hp, n = H[k], floor(R / M.WALL_STEP)
+						for q = 1, n do
+							local hq = hAt(x + sg * tx * q / n, y + sg * ty * q / n) or hp
+							local gq = (hp - hq) / M.WALL_STEP
+							if gq > wall then wall = gq end
+							hp = hq
+						end
+						wall = smoothstep(M.WALL_G[1], M.WALL_G[2], wall)
+					end
+					if wall > 0 then
 						-- the funnel: the drop grows with the height above the wall foot
 						local fw = M.FUNNEL + (1 - M.FUNNEL) * smoothstep(M.DROP0, M.FUNNEL_H, drop)
 						local q = notch(st, x, y, fw)
 						if q > 0 then
-							local c = q * smoothstep(M.DROP0, M.DROP1, drop) * min(D, M.CAP * drop)
+							local c = q * wall * smoothstep(M.DROP0, M.DROP1, drop) * min(D, M.CAP * drop)
 							if c > cut then cut = c end
 						end
 					end
