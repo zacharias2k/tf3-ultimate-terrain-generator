@@ -25,7 +25,7 @@ every effect has its own slider and **0 % gives the map as before, bit for bit**
 | 17 | [Rock erosion: water and rockfall on steep rock](17-rock-erosion.md) | `submit/rock-erosion` | #16 | +303 / -0 |
 | 18 | [Rock detail: faster rock beds, rock erosion, scree and walls](18-perf.md) | `submit/perf` | #17 | +47 / -25 |
 | 19 | [Wall runnels: runnels and ribs down steep rock walls](19-wall-runnels.md) | `submit/wall-runnels` | #18 | +147 / -0 |
-| 20 | [Alpine climate: "Temperate (Alpine rock)" with CC0 rock, scree and snow](20-alpine-climate.md) | `submit/alpine-climate` | main | +14661 / -0 (and about 210 MB of textures) |
+| 20 | [Alpine climate: "Alpine" with CC0 rock, scree and snow](20-alpine-climate.md) | `submit/alpine-climate` | main | +14661 / -0 (and about 210 MB of textures) |
 
 ## Order and dependencies
 - #1 first: the effect PRs use its `group` / `needs` fields and `ctx.note`.

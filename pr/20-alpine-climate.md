@@ -1,4 +1,4 @@
-# Alpine climate: "Temperate (Alpine rock)" with CC0 rock, scree and snow
+# Alpine climate: "Alpine" with CC0 rock, scree and snow
 
 **Branch:** `submit/alpine-climate` &nbsp; **Base:** `main` &nbsp; **Depends on:** nothing
 
@@ -6,7 +6,7 @@
 Temperate's rock and snow textures are made for small outcrops; on large alpine walls they repeat visibly and look smooth. This adds a separate climate with large, detailed rock and snow, so the base game climates stay untouched.
 
 ## What changes
-- New climate `climates/utg_alpine` ("Temperate (Alpine rock)"): Temperate's generator profile, so the terrain is identical; only the ground materials differ.
+- New climate `climates/utg_alpine` ("Alpine", next to Temperate): Temperate's generator profile, so the terrain is identical; only the ground materials differ.
 - **Rock:** four ambientCG CC0 rocks at 4096 px with their own normal maps, 128 m tiles: Rock031 as the base, Rock037 in broad zones (about half), Rock030 as small accent patches, Rock027 (limestone) only low down. A shared overlay of uneven rock plates against the tile repeat.
 - **Scree** in the rock's colour, not on steep walls and not on flat ground.
 - **Snow** from ambientCG Snow008A, plus a mirrored copy at 83 m tiles in large patches against the square repeat; no snow in hollows on steep walls.
@@ -24,4 +24,4 @@ Other climates unchanged; generator output unchanged (regression sha equal to `m
 In game on Mountain Range with Passes and Alpine (Mountainous, rock sliders up to 200 %), offline regression for the heights.
 
 ## Suggested CHANGELOG line
-- New climate "Temperate (Alpine rock)": large CC0 rock, scree and snow textures for alpine maps.
+- New climate "Alpine": large CC0 rock, scree and snow textures for alpine maps.
