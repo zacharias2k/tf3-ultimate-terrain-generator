@@ -41,6 +41,7 @@ local detail = require(P .. "detail.lua")
 local geology = require(P .. "geology.lua")
 local runnels = require(P .. "runnels.lua")
 local joints = require(P .. "joints.lua")
+local cirques = require(P .. "cirques.lua")
 local rockerosion = require(P .. "rockerosion.lua")
 local report = require(P .. "report.lua")
 
@@ -204,6 +205,13 @@ function M.run(settings, map, hooks)
 			ctx.note("Fluting the rock walls")
 			runnels.run(H, Wf, Hf, lf.strata, shape.K, g, s.tune.runnels, s.seed, ctx)
 		end
+	end
+	-- cirques (cirques.lua): on the finished rock, before the scree (their back walls shed scree too); they follow
+	-- Glaciers (internal switch tune.cirques)
+	local gl = (shape.preset.glacier or 0) * s.tune.glacier
+	if gl > 0 and s.tune.cirques > 0 then
+		ctx.note("Grinding out the cirques")
+		cirques.run(H, Wf, Hf, walls, gl * s.tune.cirques, s.seed, ctx)
 	end
 	ctx.note("Piling up the scree")
 	detail.talus(H, Wf, Hf, walls, s.tune.talus, ctx)

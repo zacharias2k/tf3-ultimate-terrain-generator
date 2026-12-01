@@ -25,14 +25,9 @@ M.REACH = 4    -- the ice reaches this many depths sideways beyond the floor
 M.U = 2.5      -- U shape within the ice: height share u becomes u^U
 M.FLOOR_ROUGH = 0.5 -- surface detail on trough floors (share of the hill country's)
 M.RELAX = 4    -- smoothing passes of the trough floor and wall position
-M.MIN = 0.6e6 -- m^2: net accumulation area a channel needs to count as a glacier ...
-M.HEAD_BELOW = 0.15 -- cirques: a snow basin ends this share of (top - snow line) below the snow line ...
-M.HEAD_AREA = 0.05e6-- ... a cirque sits where a valley has gathered this much snow area (m^2)
-M.MIN_SHARE = 0.35 -- ... with small = true (cirques on): at most this share of the map's largest net accumulation area,
-                   -- so smaller maps get small glaciers too (on maps up to about 10 km no valley reached 0.6 km^2, owner
-                   -- 2026-12-01); where the largest is over 1.7 km^2 nothing changes
+M.MIN = 0.6e6 -- m^2: net accumulation area a channel needs to count as a glacier
 
-function M.carve(H, g, sea, water, channel, order, recv, glacier, ctx, small)
+function M.carve(H, g, sea, water, channel, order, recv, glacier, ctx)
 	local w, h, cell = g.w, g.h, g.cell
 	local n = w * h
 	local hmin, hmax = math.huge, -math.huge
@@ -44,8 +39,7 @@ function M.carve(H, g, sea, water, channel, order, recv, glacier, ctx, small)
 	local ela = grid.percentile(H, w, h, M.ELA, function(k) return not sea[k] and not water[k] end)
 	local range = max(hmax - ela, 1)
 	local Q, area = {}, cell * cell
-	local A = {} -- gross area above the snow line upstream (for the cirques at the glacier heads)
-	for k = 1, n do Q[k] = 0; A[k] = 0 end
+	for k = 1, n do Q[k] = 0 end
 	for idx = #order, 1, -1 do -- sources first: each node passes its ice to its receiver
 		local c = order[idx]
 		if not sea[c] then
@@ -54,23 +48,15 @@ function M.carve(H, g, sea, water, channel, order, recv, glacier, ctx, small)
 			-- under the snow line: MELT cells of area per node at sea level
 			local q = Q[c] + area * (H[c] > ela and min(1, 4 * (H[c] - ela) / range) or M.MELT * (H[c] - ela) / ela)
 			Q[c] = max(0, q)
-			if H[c] > ela then A[c] = A[c] + area end
 			local r = recv[c]
 			if r > 0 and Q[c] > 0 then Q[r] = Q[r] + Q[c] end
-			if r > 0 then A[r] = A[r] + A[c] end
 		end
 	end
 	-- only real glaciers: channel nodes with at least MIN of net accumulation area upstream
-	local qmin = M.MIN
-	if small then
-		local qmax = 0
-		for k = 1, n do if channel[k] and Q[k] > qmax then qmax = Q[k] end end
-		qmin = min(M.MIN, M.MIN_SHARE * qmax)
-	end
 	local seeds = { n = 0, x = {}, y = {}, node = {}, z = {}, half = {}, L = {}, D = {} }
 	for k = 1, n do
 		-- (river nodes too: a trough floor lies at the river, else the river cut a gorge into it later)
-		if channel[k] and Q[k] >= qmin and Q[k] > 0 then
+		if channel[k] and Q[k] >= M.MIN then
 			local id = seeds.n + 1
 			local half = min(M.MAX, M.FLOOR * sqrt(Q[k] / 1e6)) * glacier
 			seeds.n, seeds.node[id], seeds.z[id], seeds.half[id] = id, k, H[k], half
@@ -126,31 +112,7 @@ function M.carve(H, g, sea, water, channel, order, recv, glacier, ctx, small)
 			end
 		end
 	end
-	-- the cirques' places (with small = true): the high valley heads; z the ground there, the way the ice leaves, the
-	-- snow area above it
-	local heads
-	if small then
-		heads = {}
-		-- One cirque per high valley head: the first node down each valley that gathers HEAD_AREA of snow area, above
-		-- the floor line (all drainage nodes, not only the channels: the channel net hardly reaches into the high massifs,
-		-- so the heads sat far down the valleys, where the ice had nearly melted - owner 2026-12-01: nothing in the
-		-- massif; one cirque per whole basin at its exit gave only a few). Real cirque floors lie near the snow line.
-		local floorLine = ela - M.HEAD_BELOW * range
-		local isC, hasUp = {}, {}
-		for k = 1, n do if A[k] >= M.HEAD_AREA and H[k] >= floorLine and not sea[k] and not water[k] then isC[k] = true end end
-		for k in pairs(isC) do if recv[k] > 0 then hasUp[recv[k]] = true end end
-		for k in pairs(isC) do
-			local r = recv[k]
-			if not hasUp[k] and r > 0 then
-				local dx, dy = ((r - 1) % w - (k - 1) % w) * cell, (floor((r - 1) / w) - floor((k - 1) / w)) * cell
-				local l = math.sqrt(dx * dx + dy * dy)
-				heads[#heads + 1] = { k = k, x = ((k - 1) % w) * cell, y = floor((k - 1) / w) * cell, dx = dx / l, dy = dy / l,
-					area = A[k], z = H[k] }
-			end
-		end
-		table.sort(heads, function(a, b) return a.area > b.area or (a.area == b.area and a.k < b.k) end)
-	end
-	return ice, heads
+	return ice
 end
 
 return M

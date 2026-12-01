@@ -1,53 +1,168 @@
 --[[
-cirques.lua - cirques (Kare) at the heads of the ice-age glaciers (pure Lua 5.2): landform.lua step 3d', right after
-the glacier troughs (glacier.lua).
+cirques.lua - cirques (Kare) on the finished rock (pure Lua 5.2): pipeline, after the rock steps, before the scree.
 
 WHY (owner 2026-12-01)
-  A cirque is a small glacier that stays in its hollow: snow gathers above the snow line, melts below it, and the ice
-  grinds the hollow into an armchair - a flat floor falling gently to the outlet, a steep rounded back wall up to the
-  ridge, open downhill, where the ice leaves and wears the valley below (the trough, glacier.lua). Where and how large
-  comes from the ice's mass balance (glacier.lua: net accumulation area, melting below the snow line), not from the
-  shape of the land: stamping cirques into every hollow made holes, and a free ice simulation crept down every valley
-  floor. With cirques on, glacier.lua also lets smaller maps have small glaciers (MIN_SHARE).
+  A cirque is a small glacier that stays in its hollow: snow gathers above the ice-age snow line, and the ice grinds a
+  high valley head into an armchair - a floor falling gently to the outlet, a steep rounded back wall up to the ridge,
+  open downhill, where the ice leaves and wears the valley below a little. Earlier tries failed: stamped into every
+  hollow they made holes, a free ice simulation crept down every valley floor, and placed in the coarse landform (with
+  the glacier troughs) they missed the high massifs, whose valleys are only shaped later. So this runs late, on the
+  finished heights, and the scree comes after it (the back walls shed scree too).
 HOW
-  Each glacier head (a glacier node no glacier node drains into) gets a cirque: as large as the snow area above it
-  (R_K x sqrt(area), R_MIN .. R_MAX), centred a little up the slope from the head and opening the way the ice leaves.
-  The brush is a horseshoe (round behind, open and narrowing downhill), its edge rounded and wobbly; it carves the floor
-  (at the head's height, falling to the opening, dished towards the walls) and less and less up the back wall. In
-  GROW_PASSES passes it grows from START x its size and its centre moves up the slope (the back wall eats back), but
-  never past the ridge: nodes convex at the cirque's scale (ridges, spurs) are not carved. Only lowers.
+  1. Drainage on a CELL grid read from the 4 m heights: pits filled (priority flood), every cell drains to the lowest
+     neighbour on the filled surface; the snow area above the ice-age snow line (ELA percentile of the land) gathers
+     down the drainage.
+  2. Places: high valley heads - the first cell down each valley that has gathered HEAD_AREA of snow area, above the
+     floor line (HEAD_BELOW below the snow line). Largest first, SPACE apart; size R_K x sqrt(snow area).
+  3. Shape on the 4 m grid: a horseshoe (round behind, open and narrowing downhill), wobbly edge, centred up the slope
+     from the head; it carves the floor (the head's height, falling to the opening, dished towards the walls) and less
+     and less up the back wall; GROW_PASSES passes, growing, the centre moving up the slope; ridges and spurs (convex at
+     the cirque's scale) are not carved.
+  4. Outflow: down the drainage from the head for OUT x radius, a shallow trough fading out (the ice leaving).
+  5. The back walls become scree sources for detail.talus (walls.h on its 16 m grid).
+  Only lowers. Strength: preset glacier x Glaciers (pipeline); 0 = none.
 USE
-  cirques.shape(H, g, sea, water, heads, strength, seed, ctx)   -- heads from glacier.carve(..., small = true)
+  cirques.run(H, Wf, Hf, walls, strength, seed, ctx)
 ]]
 
 local grid = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/grid.lua"
 local noise = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/noise.lua"
 
 local M = {}
-local floor, sqrt, max, min = math.floor, math.sqrt, math.max, math.min
+local floor, sqrt, max, min, abs = math.floor, math.sqrt, math.max, math.min, math.abs
 
-M.R_K = 0.55        -- cirque radius: this x sqrt(snow area above the head) ...
-M.R_MIN = 180       -- ... from (metres)
-M.R_MAX = 700       -- ... to
+M.CELL = 32         -- metres: drainage grid
+M.ELA = 0.85        -- ice-age snow line: height percentile of the land
+M.HEAD_BELOW = 0.15 -- cirques sit down to this share of (top - snow line) below the snow line
+M.HEAD_AREA = 0.06e6 -- m^2 of snow area a valley has gathered where its cirque sits
+M.R_K = 0.6         -- cirque radius: this x sqrt(snow area) ...
+M.R_MIN = 150       -- ... from (metres)
+M.R_MAX = 600       -- ... to
+M.SPACE = 1.0       -- cirques at least this x (sum of the radii) apart
 M.UPHILL = 0.5      -- centre: this x the radius up the slope from the head
-M.START = 0.6       -- first pass at this x the radius, growing to the full radius ...
-M.GROW_PASSES = 4   -- ... over this many passes, the centre moving up the slope by ...
+M.START = 0.6       -- first pass at this x the radius, growing to the full radius over ...
+M.GROW_PASSES = 4   -- ... this many passes, the centre moving up the slope by ...
 M.RETREAT = 0.15    -- ... this x the radius each pass
 M.WOBBLE = 0.3      -- the edge wanders by this share (rounded, not round)
-M.STEP = 18         -- metres carved per pass at the floor (x strength), less and less up the back wall
+M.STEP = 15         -- metres carved per pass at the floor (x strength), less and less up the back wall
 M.UP = 0.45         -- the carving fades out this many radii of height above the floor
 M.FLOOR = 0.12      -- the floor falls to the opening at this slope ...
 M.DISH = 0.1        -- ... and rises by this x the radius towards the walls
-M.RIDGE = 0.03      -- nodes more convex than this per metre of radius are not carved (ridges, spurs)
-M.SPACE = 1.0       -- cirques at least this x (sum of the radii) apart (the larger one wins)
+M.RIDGE = 0.03      -- cells more convex than this per metre of radius are not carved (ridges, spurs)
+M.OUT = 1.5         -- outflow trough: this x the radius long ...
+M.OUT_W = 0.35      -- ... this x the radius half-wide ...
+M.OUT_D = 0.12      -- ... and this x the radius deep at the outlet (x strength), fading out
+M.WALL_DROP = 8     -- metres: cells lowered this much on ground steeper than WALL_SLOPE feed the scree
+M.WALL_SLOPE = 1.0
 
-function M.shape(H, g, sea, water, heads, strength, seed, ctx)
-	if not strength or strength <= 0 or not heads or #heads == 0 then return end
-	local w, h, cell = g.w, g.h, g.cell
+-- binary heap of (key, value)
+local function heapPush(hk, hv, k, v)
+	local i = #hk + 1
+	hk[i], hv[i] = k, v
+	while i > 1 do
+		local p = floor(i / 2)
+		if hk[p] <= hk[i] then break end
+		hk[p], hk[i], hv[p], hv[i] = hk[i], hk[p], hv[i], hv[p]
+		i = p
+	end
+end
+local function heapPop(hk, hv)
+	local n = #hk
+	local k, v = hk[1], hv[1]
+	hk[1], hv[1] = hk[n], hv[n]
+	hk[n], hv[n] = nil, nil
+	n = n - 1
+	local i = 1
+	while true do
+		local l, r, s = 2 * i, 2 * i + 1, i
+		if l <= n and hk[l] < hk[s] then s = l end
+		if r <= n and hk[r] < hk[s] then s = r end
+		if s == i then break end
+		hk[s], hk[i], hv[s], hv[i] = hk[i], hk[s], hv[i], hv[s]
+		i = s
+	end
+	return k, v
+end
+
+function M.run(H, Wf, Hf, walls, strength, seed, ctx)
+	if not strength or strength <= 0 then return end
+	local C = M.CELL
+	local f = floor(C / 4)
+	local w, h = floor((Wf - 1) / f) + 1, floor((Hf - 1) / f) + 1
 	local n = w * h
-	local function land(k) return not sea[k] and not (water and water[k]) end
-	local wob = noise.perlin(noise.derive(seed, "cirques"))
-	-- the cirques: largest first, spaced
+	local G = {}
+	for j = 0, h - 1 do
+		local row = min(Hf - 1, j * f) * Wf + 1
+		for i = 0, w - 1 do G[j * w + i + 1] = H[row + min(Wf - 1, i * f)] end
+	end
+	local function land(k) return G[k] > 0.5 end
+	local ela = grid.percentile(G, w, h, M.ELA, land)
+	local top = -math.huge
+	for k = 1, n do if land(k) then top = max(top, G[k]) end end
+	if top <= ela then return end
+	local floorLine = ela - M.HEAD_BELOW * (top - ela)
+
+	-- 1. drainage: priority flood from the map edge and the water
+	local Fz, recv, done, order = {}, {}, {}, {}
+	local hk, hv = {}, {}
+	for k = 1, n do
+		local i, j = (k - 1) % w, floor((k - 1) / w)
+		if not land(k) or i == 0 or j == 0 or i == w - 1 or j == h - 1 then
+			done[k] = true; Fz[k] = G[k]; recv[k] = 0; heapPush(hk, hv, G[k], k)
+		end
+	end
+	local DI, DJ = { -1, 0, 1, -1, 1, -1, 0, 1 }, { -1, -1, -1, 0, 0, 1, 1, 1 }
+	while #hk > 0 do
+		local z, c = heapPop(hk, hv)
+		order[#order + 1] = c
+		local ci, cj = (c - 1) % w, floor((c - 1) / w)
+		for d = 1, 8 do
+			local ni, nj = ci + DI[d], cj + DJ[d]
+			if ni >= 0 and nj >= 0 and ni < w and nj < h then
+				local nk = nj * w + ni + 1
+				if not done[nk] then
+					done[nk] = true
+					Fz[nk] = max(G[nk], z + 0.001)
+					recv[nk] = c
+					heapPush(hk, hv, Fz[nk], nk)
+				end
+			end
+		end
+		if ctx and ctx.tick and #order % 65536 == 0 then ctx.tick() end
+	end
+	-- snow area down the drainage (sources first: reverse flood order)
+	local A = {}
+	for k = 1, n do A[k] = (land(k) and G[k] > ela) and C * C or 0 end
+	for q = #order, 1, -1 do
+		local c = order[q]
+		local r = recv[c]
+		if r and r > 0 then A[r] = A[r] + A[c] end
+	end
+
+	-- 2. places: the first cell down each high valley with HEAD_AREA of snow area
+	local isC, hasUp = {}, {}
+	for k = 1, n do if land(k) and A[k] >= M.HEAD_AREA and G[k] >= floorLine then isC[k] = true end end
+	local nUp = {}
+	for k = 1, n do if isC[k] and recv[k] > 0 then hasUp[recv[k]] = true; nUp[recv[k]] = (nUp[recv[k]] or 0) + 1 end end
+	local heads = {}
+	for k = 1, n do
+		if isC[k] and not hasUp[k] and recv[k] > 0 then
+			-- the way the ice leaves: a few cells down the drainage (one step is only one of eight directions)
+			local e = k
+			for _ = 1, 4 do if recv[e] > 0 then e = recv[e] end end
+			local dx, dy = ((e - 1) % w - (k - 1) % w) * C, (floor((e - 1) / w) - floor((k - 1) / w)) * C
+			local l = sqrt(dx * dx + dy * dy)
+			if l > 0 then
+				-- its size: the snow area its valley gathers down to where another valley joins or it leaves the
+				-- cirque level (at the head itself every valley has just HEAD_AREA: all came out the smallest)
+				local b = k
+				while recv[b] > 0 and G[recv[b]] >= floorLine and (nUp[recv[b]] or 0) <= 1 do b = recv[b] end
+				heads[#heads + 1] = { k = k, x = ((k - 1) % w) * C, y = floor((k - 1) / w) * C, dx = dx / l, dy = dy / l,
+					area = A[b], z = G[k] }
+			end
+		end
+	end
+	table.sort(heads, function(a, b) return a.area > b.area or (a.area == b.area and a.k < b.k) end)
 	local cs = {}
 	for _, hd in ipairs(heads) do
 		local r = max(M.R_MIN, min(M.R_MAX, M.R_K * sqrt(hd.area)))
@@ -57,54 +172,124 @@ function M.shape(H, g, sea, water, heads, strength, seed, ctx)
 			if dx * dx + dy * dy < (M.SPACE * (r + o.R)) ^ 2 then ok = false; break end
 		end
 		if ok then
-			cs[#cs + 1] = { hx = hd.x, hy = hd.y, R = r, dx = hd.dx, dy = hd.dy, z = hd.z,
+			cs[#cs + 1] = { k = hd.k, hx = hd.x, hy = hd.y, R = r, dx = hd.dx, dy = hd.dy, z = hd.z,
 				x = hd.x - hd.dx * M.UPHILL * r, y = hd.y - hd.dy * M.UPHILL * r }
 		end
 	end
-	-- convexity at the cirque scale (ridges stay)
+	M.lastCount = #cs -- (for tests)
+	if #cs == 0 then return end
+
+	-- convexity at the cirque scale on the drainage grid (ridges stay)
 	local B = {}
-	for k = 1, n do B[k] = H[k] end
-	local rc = max(1, floor(M.R_MIN / cell / 2 + 0.5))
+	for k = 1, n do B[k] = G[k] end
+	local rc = max(1, floor(M.R_MIN / C / 2 + 0.5))
 	grid.blur(B, w, h, rc, nil, ctx)
 	grid.blur(B, w, h, rc, nil, ctx)
+	local function convex(x, y, z) -- > 0 where the land is higher than around (bilinear on the drainage grid)
+		local fx, fy = max(0, min(w - 1.001, x / C)), max(0, min(h - 1.001, y / C))
+		local ix, iy = floor(fx), floor(fy)
+		local tx, ty = fx - ix, fy - iy
+		local k = iy * w + ix + 1
+		local b = (B[k] * (1 - tx) + B[k + 1] * tx) * (1 - ty) + (B[k + w] * (1 - tx) + B[k + w + 1] * tx) * ty
+		return z - b
+	end
+
+	-- 3. shape on the 4 m grid
+	local wob = noise.perlin(noise.derive(seed, "cirques"))
+	local H0 = {}
 	for pass = 1, M.GROW_PASSES do
 		local dH = {}
 		for _, c in ipairs(cs) do
 			local r = c.R * (M.START + (1 - M.START) * (pass - 1) / max(1, M.GROW_PASSES - 1))
 			local Rb = r * (1 + M.WOBBLE) * 1.6
-			local i0, i1 = max(0, floor((c.x - Rb) / cell)), min(w - 1, floor((c.x + Rb) / cell) + 1)
-			local j0, j1 = max(0, floor((c.y - Rb) / cell)), min(h - 1, floor((c.y + Rb) / cell) + 1)
+			local i0, i1 = max(0, floor((c.x - Rb) / 4)), min(Wf - 1, floor((c.x + Rb) / 4) + 1)
+			local j0, j1 = max(0, floor((c.y - Rb) / 4)), min(Hf - 1, floor((c.y + Rb) / 4) + 1)
 			for j = j0, j1 do
+				local y = j * 4
 				for i = i0, i1 do
-					local k = j * w + i + 1
-					if land(k) and B[k] - H[k] > -M.RIDGE * r then
-						local x, y = i * cell, j * cell
+					local x = i * 4
+					local k = j * Wf + i + 1
+					local z = H[k]
+					if z > 0.5 then
 						local px, py = x - c.x, y - c.y
-						local along = (px * c.dx + py * c.dy) / r -- > 0 towards the opening
+						local along = (px * c.dx + py * c.dy) / r
 						local side = (-px * c.dy + py * c.dx) / r
 						local a2 = along > 0 and along / 1.5 or along
 						local sw = along > 0 and side * (1 + 0.5 * along) or side
 						local d = sqrt(a2 * a2 + sw * sw) * (1 + M.WOBBLE * wob(x / 150, y / 150))
-						if d < 1 then
-							local f = 1 - d * d * d
+						if d < 1 and convex(x, y, z) < M.RIDGE * r then
+							local fl = 1 - d * d * d
 							local floorZ = c.z - M.FLOOR * max(0, along) * r + M.DISH * r * d * d
-							local hr = (H[k] - floorZ) / r
+							local hr = (z - floorZ) / r
 							local gup = hr <= 0 and 0 or max(0, 1 - hr / M.UP)
-							local dz = min(M.STEP * strength * f * (0.3 + 0.7 * gup), max(0, H[k] - floorZ))
+							local dz = min(M.STEP * strength * fl * (0.3 + 0.7 * gup), max(0, z - floorZ))
 							if dz > (dH[k] or 0) then dH[k] = dz end
 						end
 					end
 				end
 			end
 		end
-		for k, d in pairs(dH) do H[k] = H[k] - d end
+		for k, d in pairs(dH) do
+			if not H0[k] then H0[k] = H[k] end
+			H[k] = H[k] - d
+		end
 		for _, c in ipairs(cs) do -- the back wall eats back, but not past the ridge
 			local nx, ny = c.x - c.dx * M.RETREAT * c.R, c.y - c.dy * M.RETREAT * c.R
-			local ci, cj = max(1, min(w - 2, floor(nx / cell + 0.5))), max(1, min(h - 2, floor(ny / cell + 0.5)))
-			local k = cj * w + ci + 1
-			if B[k] - H[k] > -M.RIDGE * c.R then c.x, c.y = nx, ny end
+			local i, j = max(0, min(Wf - 1, floor(nx / 4 + 0.5))), max(0, min(Hf - 1, floor(ny / 4 + 0.5)))
+			if convex(nx, ny, H[j * Wf + i + 1]) < M.RIDGE * c.R then c.x, c.y = nx, ny end
 		end
 		if ctx and ctx.tick then ctx.tick() end
+	end
+
+	-- 4. outflow: a shallow trough down the drainage, fading out
+	for _, c in ipairs(cs) do
+		local len, hw, dep = M.OUT * c.R, M.OUT_W * c.R, M.OUT_D * c.R * strength
+		local q, s = c.k, 0
+		local px, py = c.hx, c.hy
+		while q and q > 0 and s < len do
+			local x, y = ((q - 1) % w) * C, floor((q - 1) / w) * C
+			s = s + sqrt((x - px) ^ 2 + (y - py) ^ 2)
+			px, py = x, y
+			local fo = 1 - s / len
+			if fo <= 0 then break end
+			local i0, i1 = max(0, floor((x - hw) / 4)), min(Wf - 1, floor((x + hw) / 4) + 1)
+			local j0, j1 = max(0, floor((y - hw) / 4)), min(Hf - 1, floor((y + hw) / 4) + 1)
+			for j = j0, j1 do
+				for i = i0, i1 do
+					local qq = sqrt((i * 4 - x) ^ 2 + (j * 4 - y) ^ 2) / hw
+					if qq < 1 then
+						local k = j * Wf + i + 1
+						if H[k] > 0.5 then
+							local dz = dep * fo * (1 - qq * qq)
+							if not H0[k] then H0[k] = H[k] end
+							-- (deepest along the path; a node passed twice is not lowered twice)
+							if H0[k] - H[k] < dz then H[k] = H0[k] - dz end
+						end
+					end
+				end
+			end
+			q = recv[q]
+		end
+	end
+
+	-- 5. the back walls shed scree (detail.talus)
+	if walls and walls.h then
+		local WH, ww, wh = walls.h, walls.w, walls.hgt
+		for k, z0 in pairs(H0) do
+			if z0 - H[k] > M.WALL_DROP then
+				local i, j = (k - 1) % Wf, floor((k - 1) / Wf)
+				if i > 0 and j > 0 and i < Wf - 1 and j < Hf - 1 then
+					local gx, gy = (H[k + 1] - H[k - 1]) / 8, (H[k + Wf] - H[k - Wf]) / 8
+					if sqrt(gx * gx + gy * gy) > M.WALL_SLOPE then
+						local ci, cj = floor(i / 4), floor(j / 4)
+						if ci < ww and cj < wh then
+							local wk = cj * ww + ci + 1
+							WH[wk] = max(WH[wk] or 0, min(80, z0 - H[k]))
+						end
+					end
+				end
+			end
+		end
 	end
 end
 
