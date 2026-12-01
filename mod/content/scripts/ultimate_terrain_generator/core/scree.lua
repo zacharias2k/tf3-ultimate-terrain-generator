@@ -1,12 +1,10 @@
 --[[
 scree.lua - scree from rockfall (pure Lua 5.2): pipeline, after the rock steps and the ice age, before the rivers.
 
-WHY (owner 2026-12-01: "scree does not work at all")
-  detail.talus drew cones from a list of rock-step walls with heights measured before the later steps: the large
-  walls (rock erosion, runnels, troughs) shed nothing, and where cones of both sides met they piled up to hills. Real
-  scree is rock that falls off steep ground, rolls down and comes to rest where the slope is gentler than its angle of
-  repose - at the foot of the walls, in hollows and on trough floors. It fills; it never stands higher than the wall
-  it came from.
+WHY
+  Scree is rock that falls off steep ground, rolls down and comes to rest where the slope is gentler than its angle of
+  repose - at the foot of the walls, in hollows and on trough floors. It fills; it never stands higher than its wall.
+  (Replaces detail.talus, cones from the rock-step walls only, which piled up to hills where they met.)
 HOW (CELL metre grid, the mean of the 4 m nodes)
   Every cell steeper than SRC_SLOPE sheds a packet of rock (VOL metres x strength, more the steeper). Highest first,
   each packet rolls down the steepest way while the ground is steeper than REPOSE; where it is gentler, it is laid down:
@@ -18,12 +16,14 @@ USE
   scree.run(H, Wf, Hf, strength, ctx)   -- strength 0: returns at once
 ]]
 
+local grid = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/grid.lua"
+
 local M = {}
 local floor, sqrt, max, min = math.floor, math.sqrt, math.max, math.min
 
 M.CELL = 8          -- metres
 M.SRC_SLOPE = 1.0   -- m/m: cells steeper than this (45 degrees) shed rock ...
-M.VOL = 9.0         -- ... this many metres per cell at 100 % (owner 2026-12-01: 100 % = the former 300 %) (x (slope - SRC_SLOPE + 0.5), at most 3x)
+M.VOL = 9.0         -- ... this many metres per cell at 100 % (x (slope - SRC_SLOPE + 0.5), at most 3x)
 M.REPOSE = 0.65     -- m/m: angle of repose (33 degrees)
 M.MAX_STEPS = 400   -- cells a packet may roll
 
@@ -113,7 +113,7 @@ function M.run(H, Wf, Hf, strength, ctx)
 			local ix = max(0, min(w - 2, floor(fx)))
 			local tx = max(0, min(1, fx - ix))
 			local k = jy * w + ix + 1
-			local d = (R[k] * (1 - tx) + R[k + 1] * tx) * (1 - ty) + (R[k + w] * (1 - tx) + R[k + w + 1] * tx) * ty
+			local d = grid.bilerp(R, w, k, tx, ty)
 			if d > 0.01 then H[row + i] = H[row + i] + d end
 		end
 	end

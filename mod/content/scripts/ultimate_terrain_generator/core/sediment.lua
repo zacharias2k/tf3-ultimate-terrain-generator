@@ -1,62 +1,33 @@
 --[[
 sediment.lua - small hollows filled with sediment (pure Lua 5.2): pipeline, last step before the report.
 
-WHY (owner 2026-12-01)
-  Rock erosion, wall runnels, joints, bed pushes and the ice age leave small closed hollows; on low ground they become
-  puddles, high up they read as holes. In nature a closed hollow is where sand, gravel and scree come to rest - water
-  cannot wash them out of it - so small hollows fill up to their spill point.
+WHY
+  The rock and ice steps leave small closed hollows: puddles on low ground, holes high up. In nature scree and gravel
+  come to rest in them, so they fill up to their spill point.
 HOW
   The 4 m map in TILE x TILE metre tiles with a MARGIN all round. Per tile, a priority flood from the tile's border and
   from the big water (sea, lakes, rivers: below-0 regions larger than BIG nodes, found over the whole map first) raises
   every closed hollow to its spill height (plus a slight fall, so it drains); a hollow deeper than FILL_MAX keeps its
-  bottom and is filled only FILL_MAX up (a lake basin, not sediment). Against the walls around it the fill rises as
-  scree ramps at the angle of repose, up to SCREE_UP above its level; flat only in the middle. Only the tile's interior
-  is written. Only raises.
+  bottom and is filled only FILL_MAX up (a lake basin, not sediment). Against the walls the fill rises as scree ramps
+  at the angle of repose; flat only in the middle. Only the tile's interior is written. Only raises.
 USE
-  sediment.run(H, Wf, Hf, strength, ctx)   -- strength 0: returns at once
+  sediment.run(H, Wf, Hf, strength, ctx, scree)   -- strength 0: returns at once; scree: the Scree slider
 ]]
+
+local grid = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/grid.lua"
 
 local M = {}
 local floor, max, min = math.floor, math.max, math.min
+local push, pop = grid.heapPush, grid.heapPop
 
 M.TILE = 512        -- metres
 M.MARGIN = 128      -- metres
 M.FILL_MAX = 30     -- metres: deeper hollows are filled only this far (x strength)
 M.BIG = 2000        -- nodes (4 m): below-0 regions this large are water, not hollows (a puddle is up to 50 x 64 m^2)
-M.SCREE_SLOPE = 0.62 -- m/m: scree ramps against the walls (angle of repose, as detail.TALUS_SLOPE) ...
-M.SCREE_UP = 0      -- (no longer used: the scree fills up to the fill's level, never above)
+M.SCREE_SLOPE = 0.62 -- m/m: scree ramps against the walls (angle of repose)
 M.LOW = 25          -- metres: hollows with their spill point below this are always filled to the brim (puddles)
 M.FILL_SHARE = 0.6  -- share of a hollow's depth filled where no scree ramp reaches (x Scree, at most all)
-M.FALL = 0.06       -- metres per node (1.5 %): the fill falls towards its spill point like a scree fan (0.002 looked
-                    -- like a level gravel lake, owner 2026-12-01)
-
-local function push(hk, hv, k, v)
-	local i = #hk + 1
-	hk[i], hv[i] = k, v
-	while i > 1 do
-		local p = floor(i / 2)
-		if hk[p] <= hk[i] then break end
-		hk[p], hk[i], hv[p], hv[i] = hk[i], hk[p], hv[i], hv[p]
-		i = p
-	end
-end
-local function pop(hk, hv)
-	local n = #hk
-	local k, v = hk[1], hv[1]
-	hk[1], hv[1] = hk[n], hv[n]
-	hk[n], hv[n] = nil, nil
-	n = n - 1
-	local i = 1
-	while true do
-		local l, r, s = 2 * i, 2 * i + 1, i
-		if l <= n and hk[l] < hk[s] then s = l end
-		if r <= n and hk[r] < hk[s] then s = r end
-		if s == i then break end
-		hk[s], hk[i], hv[s], hv[i] = hk[i], hk[s], hv[i], hv[s]
-		i = s
-	end
-	return k, v
-end
+M.FALL = 0.06       -- metres per node (1.5 %): the fill falls towards its spill point like a scree fan
 
 function M.run(H, Wf, Hf, strength, ctx, scree)
 	if not strength or strength <= 0 then return end
@@ -135,10 +106,8 @@ function M.run(H, Wf, Hf, strength, ctx, scree)
 				for k, f in pairs(F) do
 					if f > H[k] + 0.01 then F[k] = min(f, H[k] + fillMax) else F[k] = nil end
 				end
-				-- scree: from the walls around a filled hollow rockfall comes to rest at the angle of repose (SCREE_SLOPE),
-				-- so the fill rises against the walls as scree ramps, up to SCREE_UP above the level; flat only in the
-				-- middle (owner 2026-12-01: in the mountains the fill is scree, not sand). C: the scree surface, from every
-				-- unfilled node (its own height) into the filled ones, two chamfer sweeps each way
+				-- C: the scree surface falling at SCREE_SLOPE from every unfilled node into the filled ones (two chamfer
+				-- sweeps each way): the fill rises against the walls as scree ramps, flat only in the middle
 				local C = {}
 				local d1, d2 = M.SCREE_SLOPE * 4, M.SCREE_SLOPE * 4 * 1.41421356
 				for j = j0, j1 do
@@ -179,18 +148,15 @@ function M.run(H, Wf, Hf, strength, ctx, scree)
 						end
 					end
 				end
-				local up = M.SCREE_UP * strength * (scree or 1)
 				for j = tj, min(Hf - 1, tj + T - 1) do
 					local row = j * Wf + 1
 					for i = ti, min(Wf - 1, ti + T - 1) do
 						local k = row + i
 						local f = F[k]
-						-- fill, never raise: the scree surface (falling from the walls) up to the fill's level at most, so
-						-- the hollow fills from its walls inwards and stays lowest in the middle (owner 2026-12-01: 'fill, not
-						-- raise'); where the scree does not reach, the rest of the hollow is filled up to FILL_SHARE of the
-						-- way (more with more scree), so no closed pit is left deeper than the remainder
+						-- the scree surface up to the fill's level at most (fills, never raises); where it does not reach,
+						-- FILL_SHARE of the way (more with more scree; low hollows to the brim: no puddles)
 						if f then
-							local share = f < M.LOW and 1 or min(1, M.FILL_SHARE * max(1, scree or 1)) -- (low hollows: puddles)
+							local share = f < M.LOW and 1 or min(1, M.FILL_SHARE * max(1, scree or 1))
 							local fl = H[k] + (f - H[k]) * share
 							H[k] = max(H[k], min(f, max(C[k], fl)))
 						end

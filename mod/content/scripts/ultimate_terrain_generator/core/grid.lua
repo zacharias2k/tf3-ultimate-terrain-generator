@@ -16,6 +16,8 @@ WHAT IS HERE
   M.blur(a, w, h, radius, keep, ctx)    separable box blur in place; keep(k) -> true leaves node k unchanged
   M.percentile(a, w, h, p, include)     p-quantile (0..1) of the nodes where include(k) is true
   M.sample(a, w, h, cell, x, y)         bilinear value at local position (x, y) metres, clamped to the grid
+  M.bilerp(a, w, k, tx, ty)             bilinear between node k and its east, north and north-east neighbours
+  M.heapPush(hk, hv, key, v) / M.heapPop(hk, hv)   binary min-heap in two arrays (priority floods)
   M.nearestSeed(w, h, cell, seeds, maxCost, ctx)
                                         for every node, the seed with the lowest cost = distance - seed.off
                                         (vector-propagation distance transform, two sweeps per round); used for
@@ -90,6 +92,38 @@ function M.sample(a, w, h, cell, x, y)
 	local v0 = a[k] + tx * (a[k + 1] - a[k])
 	local v1 = a[k + w] + tx * (a[k + w + 1] - a[k + w])
 	return v0 + ty * (v1 - v0)
+end
+
+function M.bilerp(a, w, k, tx, ty)
+	return (a[k] * (1 - tx) + a[k + 1] * tx) * (1 - ty) + (a[k + w] * (1 - tx) + a[k + w + 1] * tx) * ty
+end
+
+function M.heapPush(hk, hv, k, v)
+	local i = #hk + 1
+	hk[i], hv[i] = k, v
+	while i > 1 do
+		local p = floor(i / 2)
+		if hk[p] <= hk[i] then break end
+		hk[p], hk[i], hv[p], hv[i] = hk[i], hk[p], hv[i], hv[p]
+		i = p
+	end
+end
+function M.heapPop(hk, hv)
+	local n = #hk
+	local k, v = hk[1], hv[1]
+	hk[1], hv[1] = hk[n], hv[n]
+	hk[n], hv[n] = nil, nil
+	n = n - 1
+	local i = 1
+	while true do
+		local l, r, s = 2 * i, 2 * i + 1, i
+		if l <= n and hk[l] < hk[s] then s = l end
+		if r <= n and hk[r] < hk[s] then s = r end
+		if s == i then break end
+		hk[s], hk[i], hv[s], hv[i] = hk[i], hk[s], hv[i], hv[s]
+		i = s
+	end
+	return k, v
 end
 
 --[[ seeds = { n = count, x = {}, y = {}, off = {}, node = {} } (positions in local metres, node = 1-based grid

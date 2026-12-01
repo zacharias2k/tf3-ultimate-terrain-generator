@@ -376,9 +376,6 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 
 	-- pass 2: columns, detail, puddle guard
 	local H = {}
-	-- wall heights on a 16 m grid (for the talus below the walls; nil without walls)
-	local WH, w16 = nil, floor((Wf - 1) / 4) + 1
-	if tmpS and tmpK then WH = {} end
 	for j = 0, Hf - 1 do
 		local jc, ph = floor(j / R), j % R
 		local r0 = (jc > 0 and jc - 1 or 0) * Wf + 1
@@ -522,11 +519,6 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 						local f = min(1, sv)
 						local hgt = M.WALL_H * (0.55 + 0.45 * hn)
 						v = v + f * hgt * q * q * (3 - 2 * q) * back
-						-- the wall's face (not the raised ground behind it): the scree sources
-						if q > 0 and q < 1 and f * hgt > 5 then
-							local qq = floor(j / 4) * w16 + floor(i / 4) + 1
-							if f * hgt > (WH[qq] or 0) then WH[qq] = f * hgt end
-						end
 					end
 				end
 			end
@@ -563,7 +555,7 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 			if ctx.progress and j % 64 == 0 then ctx.progress(j / Hf) end
 		end
 	end
-	return H, WH and { h = WH, w = w16, hgt = floor((Hf - 1) / 4) + 1 } or nil
+	return H
 end
 
 -- Carve the river courses. Points closer than a width-dependent step are skipped (the chord error of the
@@ -626,189 +618,6 @@ function M.carve(H, Wf, Hf, paths, ctx)
 						if prof < -depth then prof = -depth end
 						local k = row + i
 						if prof < H[k] then H[k] = prof end
-					end
-				end
-			end
-		end
-		if ctx then ctx.tick() end
-	end
-end
-
---[[ Talus below the rock walls (TALUS; pipeline after upsample, before the rivers are carved). Rock falling from a wall
-  piles up at its foot as a cone at the angle of repose (TALUS_SLOPE, ~33 degrees). On a 16 m grid: every cell with a
-  wall is a source at the height of the wall's foot (the lowest cell around it) plus a share TALUS_TOP x strength of
-  the wall's height; the talus surface falls from the sources at TALUS_SLOPE (an upper envelope of cones, two sweeps
-  each way). Where it lies above the ground it is added, so it only fills the foot of a wall and the hollows below;
-  ground steeper than the cone, and everything above the wall's foot, is untouched. Only raises (no puddles). ]]
-M.TALUS_SLOPE = 0.62 -- m/m: angle of repose
-M.TALUS_MAX = 25     -- metres: thickest scree (times the strength)
-M.TALUS_RUN = 150   -- metres (x sqrt(strength)): scree thins out to nothing this far from its wall
-M.TALUS_TOP = 0.5    -- share of the wall's height the talus reaches up the wall (times the strength)
-function M.talus(H, Wf, Hf, walls, strength, ctx)
-	if not walls or strength <= 0 then return end
-	local WH, w, h = walls.h, walls.w, walls.hgt
-	local n = w * h
-	local function at(i, j) return H[min(Hf - 1, j * 4) * Wf + min(Wf - 1, i * 4) + 1] end
-	local T, any = {}, false
-	local ninf = -math.huge
-	for k = 1, n do T[k] = ninf end
-	for k, wh in pairs(WH) do
-		local i, j = (k - 1) % w, floor((k - 1) / w)
-		local lo = math.huge
-		for dj = -1, 1 do
-			for di = -1, 1 do
-				local ii, jj = i + di, j + dj
-				if ii >= 0 and ii < w and jj >= 0 and jj < h then lo = min(lo, at(ii, jj)) end
-			end
-		end
-		T[k] = lo + min(1, M.TALUS_TOP * strength) * wh -- (up to the wall's top at most)
-		any = true
-	end
-	if not any then return end
-	local d1, d2 = M.TALUS_SLOPE * 16, M.TALUS_SLOPE * 16 * 1.41421356
-	-- scree only comes to rest where the ground is gentler than its own slope, and only on the ground below its wall:
-	-- the cones do not spread over steeper ground (it buried whole steep faces in flat planes) nor on through ground
-	-- they lie below (through ridges); its thickness is capped
-	local j0, j1 = h, -1
-	for k in pairs(WH) do local j = floor((k - 1) / w); j0, j1 = min(j0, j), max(j1, j) end
-	local reach = floor(400 * max(1, math.sqrt(strength)) / 16)
-	j0, j1 = max(0, j0 - reach), min(h - 1, j1 + reach)
-	local G, ok = {}, {}
-	-- the ground on the 16 m grid, one row beyond the band each way (the slope below reads it; at() per read cost seconds)
-	local ga, gb = max(0, j0 - 1), min(h - 1, j1 + 1)
-	for j = ga, gb do
-		local row = min(Hf - 1, j * 4) * Wf + 1
-		for i = 0, w - 1 do G[j * w + i + 1] = H[row + min(Wf - 1, i * 4)] end
-	end
-	for k = j0 * w + 1, (j1 + 1) * w do
-		local i, j = (k - 1) % w, floor((k - 1) / w)
-		local gx = (G[k + (i < w - 1 and 1 or 0)] - G[k - (i > 0 and 1 or 0)]) / 32
-		local gy = (G[k + (j < h - 1 and w or 0)] - G[k - (j > 0 and w or 0)]) / 32
-		local sl = sqrt(gx * gx + gy * gy)
-		-- how much scree stays here: none on ground steeper than its own slope
-		local t = (sl - 0.7 * M.TALUS_SLOPE) / (0.3 * M.TALUS_SLOPE)
-		t = t < 0 and 0 or (t > 1 and 1 or t)
-		ok[k] = 1 - t * t * (3 - 2 * t)
-	end
-	-- scree thins out away from its wall (TALUS_RUN metres x sqrt(strength) to nothing): cones of both sides met in the
-	-- middle of a valley and piled up to a ridge there (owner 2026-12-01, Scree 1000 %)
-	do
-		local D = {}
-		local big = 1e9
-		for k = j0 * w + 1, (j1 + 1) * w do D[k] = WH[k] and 0 or big end
-		for _ = 1, 2 do
-			for j = j0, j1 do for i = 0, w - 1 do
-				local k = j * w + i + 1
-				local v = D[k]
-				if i > 0 and D[k - 1] + 16 < v then v = D[k - 1] + 16 end
-				if j > j0 and D[k - w] + 16 < v then v = D[k - w] + 16 end
-				if j > j0 and i > 0 and D[k - w - 1] + 22.6 < v then v = D[k - w - 1] + 22.6 end
-				if j > j0 and i < w - 1 and D[k - w + 1] + 22.6 < v then v = D[k - w + 1] + 22.6 end
-				D[k] = v
-			end end
-			for j = j1, j0, -1 do for i = w - 1, 0, -1 do
-				local k = j * w + i + 1
-				local v = D[k]
-				if i < w - 1 and D[k + 1] + 16 < v then v = D[k + 1] + 16 end
-				if j < j1 and D[k + w] + 16 < v then v = D[k + w] + 16 end
-				if j < j1 and i < w - 1 and D[k + w + 1] + 22.6 < v then v = D[k + w + 1] + 22.6 end
-				if j < j1 and i > 0 and D[k + w - 1] + 22.6 < v then v = D[k + w - 1] + 22.6 end
-				D[k] = v
-			end end
-		end
-		local run = M.TALUS_RUN * math.sqrt(max(1, strength))
-		for k = j0 * w + 1, (j1 + 1) * w do
-			local f = 1 - D[k] / run
-			ok[k] = ok[k] * (f > 0 and f * f or 0)
-		end
-	end
-	for _ = 1, 2 do
-		for j = j0, j1 do
-			for i = 0, w - 1 do
-				local k = j * w + i + 1
-				local v = T[k]
-				if i > 0 and T[k - 1] - d1 > v then v = T[k - 1] - d1 end
-				if j > j0 then
-					if T[k - w] - d1 > v then v = T[k - w] - d1 end
-					if i > 0 and T[k - w - 1] - d2 > v then v = T[k - w - 1] - d2 end
-					if i < w - 1 and T[k - w + 1] - d2 > v then v = T[k - w + 1] - d2 end
-				end
-				if WH[k] == nil and v < G[k] - 30 then v = ninf end
-				T[k] = v
-			end
-			if ctx then ctx.tick() end
-		end
-		for j = j1, j0, -1 do
-			for i = w - 1, 0, -1 do
-				local k = j * w + i + 1
-				local v = T[k]
-				if i < w - 1 and T[k + 1] - d1 > v then v = T[k + 1] - d1 end
-				if j < j1 then
-					if T[k + w] - d1 > v then v = T[k + w] - d1 end
-					if i < w - 1 and T[k + w + 1] - d2 > v then v = T[k + w + 1] - d2 end
-					if i > 0 and T[k + w - 1] - d2 > v then v = T[k + w - 1] - d2 end
-				end
-				if WH[k] == nil and v < G[k] - 30 then v = ninf end
-				T[k] = v
-			end
-			if ctx then ctx.tick() end
-		end
-	end
-	-- smooth the cone surface and the rest mask (16 m sources and single-node samples drew blocks and steps)
-	-- cells under a cone (dilated by the blur's reach below): only their 4 m nodes are visited at the end
-	local cone = {}
-	for j = j0, j1 do
-		for i = 0, w - 1 do
-			local k = j * w + i + 1
-			if T[k] > G[k] - 25 then
-				for jj = max(j0, j - 3), min(j1, j + 3) do
-					for ii = max(0, i - 3), min(w - 1, i + 3) do cone[jj * w + ii + 1] = true end
-				end
-			end
-		end
-	end
-	for k = j0 * w + 1, (j1 + 1) * w do if T[k] == ninf then T[k] = G[k] - 30 end end
-	local function blur3(a) -- 3 x 3 box, separable, over the rows j0 .. j1
-		local b = {}
-		for j = j0, j1 do
-			local r = j * w
-			for i = 0, w - 1 do
-				local l, m, q = a[r + (i > 0 and i or 1)], a[r + i + 1], a[r + (i < w - 1 and i + 2 or w)]
-				b[r + i + 1] = (l + m + q) / 3
-			end
-		end
-		for j = j0, j1 do
-			local r = j * w
-			local up, dn = (j > j0 and j - 1 or j) * w, (j < j1 and j + 1 or j) * w
-			for i = 1, w do a[r + i] = (b[up + i] + b[r + i] + b[dn + i]) / 3 end
-		end
-		if ctx then ctx.tick() end
-	end
-	for _ = 1, 2 do blur3(T); blur3(ok) end
-	-- add it at 4 m (bilinear), only where it lies above the ground, at most TALUS_MAX thick
-	local cap = M.TALUS_MAX * min(10, strength)
-	for jt = j0, j1 do
-		local ja = min(jt + 1, h - 1)
-		for it = 0, w - 1 do
-			local ka = jt * w + it + 1
-			if cone[ka] then
-				local ib = min(it + 1, w - 1)
-				local kb, kc, kd = jt * w + ib + 1, ja * w + it + 1, ja * w + ib + 1
-				local a, b, c, d = T[ka], T[kb], T[kc], T[kd]
-				local oa, ob, oc, od = ok[ka], ok[kb], ok[kc], ok[kd]
-				if c == nil then c, d, oc, od = a, b, oa, ob end
-				for j = jt * 4, min(Hf - 1, jt * 4 + 3) do
-					local fy = (j - jt * 4) / 4
-					local row = j * Wf + 1
-					for i = it * 4, min(Wf - 1, it * 4 + 3) do
-						local fx = (i - it * 4) / 4
-						local t = (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
-						local k = row + i
-						if t > H[k] then
-							local o = (oa * (1 - fx) + ob * fx) * (1 - fy) + (oc * (1 - fx) + od * fx) * fy
-							-- thickness grows smoothly towards the cap (no flat-topped aprons)
-							H[k] = H[k] + o * cap * (1 - math.exp(-(t - H[k]) / cap))
-						end
 					end
 				end
 			end

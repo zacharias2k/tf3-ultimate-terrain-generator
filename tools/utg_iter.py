@@ -34,10 +34,11 @@ detail.upsample = function(...)
     cap.args = table.pack and table.pack(...) or { n = select("#", ...), ... }
     return orig(...)
 end
-local origT = detail.talus
-detail.talus = function(H, Wf, Hf, walls, strength, ctx)
+local scree = hook("scree.lua")
+local origT = scree.run
+scree.run = function(H, Wf, Hf, strength, ctx)
     cap.Wf, cap.Hf, cap.strength = Wf, Hf, strength
-    return origT(H, Wf, Hf, walls, strength, ctx)
+    return origT(H, Wf, Hf, strength, ctx)
 end
 return cap
 """
@@ -82,10 +83,10 @@ return function(cap, code, win, reload)
     local args = {}
     for k = 1, math.max(a.n or 0, 14) do args[k] = a[k] end
     args[6], args[9], args[13] = s, nil, win
-    local H, walls = detail.upsample(unpack(args, 1, math.max(a.n or 0, 14)))
+    local H = detail.upsample(unpack(args, 1, math.max(a.n or 0, 14)))
     local rocker = (function() local ok, m = pcall(require, P .. "rockerosion.lua"); return ok and m or nil end)()
     if rocker and a[14] then rocker.run(H, a[3], a[4], a[14], a[12], a[2], s, a[8], nil, win) end
-    detail.talus(H, a[3], a[4], walls, (s.tune and s.tune.talus) or 1, nil)
+    require(P .. "scree.lua").run(H, a[3], a[4], (s.tune and s.tune.talus) or 1, nil)
     -- window as a flat list, row by row (south first)
     local out, n = {}, 0
     for j = win[3], win[4] do
