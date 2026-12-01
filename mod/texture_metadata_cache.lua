@@ -72,5 +72,41 @@ return {
 			numMipmaps = 1,
 			numStrippedMipmaps = 0,
 		},
+		[ "terrain/materials/utg_scree_dark/tex/utg_scree_dark_alb.dds" ] = { 
+			channels = 4,
+			extent = { 2048, 2048, },
+			numMipmaps = 12,
+			numStrippedMipmaps = 0,
+		},
+		[ "terrain/materials/utg_scree_dark/utg_scree_dark@2x.tga" ] = { 
+			channels = 4,
+			extent = { 240, 150, },
+			numMipmaps = 1,
+			numStrippedMipmaps = 0,
+		},
+		[ "terrain/materials/utg_scree_light/tex/utg_scree_light_alb.dds" ] = { 
+			channels = 4,
+			extent = { 2048, 2048, },
+			numMipmaps = 12,
+			numStrippedMipmaps = 0,
+		},
+		[ "terrain/materials/utg_scree_light/tex/utg_scree_mgah.dds" ] = { 
+			channels = 4,
+			extent = { 2048, 2048, },
+			numMipmaps = 12,
+			numStrippedMipmaps = 0,
+		},
+		[ "terrain/materials/utg_scree_light/tex/utg_scree_nrm.dds" ] = { 
+			channels = 4,
+			extent = { 2048, 2048, },
+			numMipmaps = 12,
+			numStrippedMipmaps = 0,
+		},
+		[ "terrain/materials/utg_scree_light/utg_scree_light@2x.tga" ] = { 
+			channels = 4,
+			extent = { 240, 150, },
+			numMipmaps = 1,
+			numStrippedMipmaps = 0,
+		},
 }
 end

@@ -552,7 +552,7 @@ return {
 				params = { 
 					dither = true,
 					key = "scree",
-					materialType = "::/terrain/materials/scree/scree.tmat",
+					materialType = "ultimate_terrain_generator::/terrain/materials/utg_scree_light/utg_scree_light.tmat",
 					order = 10000,
 				},
 				position = { 0.14858, -0.0657413, },
@@ -1740,6 +1740,27 @@ return {
 				name = "utg rock dark b",
 				params = { dither = true, key = "utg_rock_dark_b", materialType = "ultimate_terrain_generator::/terrain/materials/utg_rock_dark_b/utg_rock_dark_b.tmat", order = 2061, },
 				position = { 0.22, -0.14, },
+			},
+			{ 
+				color = { 0.01, 0.1, 0.2, 0.6, },
+				inputs = { 
+					in1 = { key = "out", nodeName = "Compare map  #0", },
+					in2 = { key = "out", nodeName = "utg dark select", },
+				},
+				layerType = "mul_map",
+				name = "utg scree dark mask",
+				params = { },
+				position = { 0.27, -0.2, },
+			},
+			{ 
+				color = { 0.01, 0.1, 0.2, 0.6, },
+				inputs = { 
+					material = { key = "out", nodeName = "utg scree dark mask", },
+				},
+				layerType = "material_index_output",
+				name = "utg scree dark",
+				params = { dither = true, key = "utg_scree_dark", materialType = "ultimate_terrain_generator::/terrain/materials/utg_scree_dark/utg_scree_dark.tmat", order = 10001, },
+				position = { 0.29, -0.2, },
 			},
 			{ 
 				color = { 0.01, 0.1, 0.2, 0.6, },
