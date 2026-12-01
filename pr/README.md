@@ -13,7 +13,7 @@ every effect has its own slider and **0 % gives the map as before, bit for bit**
 | 5 | [tools: offline runner and inspection tools for the terrain core](05-tools.md) | `submit/tools` | main | +791 / -0 |
 | 6 | [Erosion texture: less regular gullies](06-gullies.md) | `submit/gullies` | #1 | +78 / -9 |
 | 7 | [Mountain Range with Passes: foreland rises towards the range](07-foreland.md) | `submit/foreland` | #1 | +51 / -1 |
-| 8 | [Sharper peaks](08-peaks.md) | `submit/peaks` | #1 | +25 / -0 |
+| 8 | ~~[Sharper peaks](08-peaks.md)~~ withdrawn 2026-12-01 (looks unnatural; strong erosion gives better summits): do not submit | `submit/peaks` | #1 | +25 / -0 |
 | 9 | [Ice-age glaciers: U-shaped troughs, cirques and sharp ridges](09-glacier.md) | `submit/glacier` | #1 | +144 / -2 |
 | 10 | [Passes: Pass height - higher, narrower, steeper passes](10-pass-height.md) | `submit/pass-height` | #1 | +42 / -15 |
 | 11 | [Passes: Pass valleys - a col with a natural valley up each side](11-pass-valleys.md) | `submit/pass-valleys` | #10 | +137 / -9 |
