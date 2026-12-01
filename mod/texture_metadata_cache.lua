@@ -6,6 +6,24 @@ return {
 			numMipmaps = 1,
 			numStrippedMipmaps = 0,
 		},
+		[ "infrastructure/railroad_crossing/utg_era_a_eu/utg_era_a_eu.tga" ] = { 
+			channels = 4,
+			extent = { 60, 38, },
+			numMipmaps = 1,
+			numStrippedMipmaps = 0,
+		},
+		[ "infrastructure/railroad_crossing/utg_era_b_eu/utg_era_b_eu.tga" ] = { 
+			channels = 4,
+			extent = { 60, 38, },
+			numMipmaps = 1,
+			numStrippedMipmaps = 0,
+		},
+		[ "infrastructure/railroad_crossing/utg_era_c_eu/utg_era_c_eu.tga" ] = { 
+			channels = 4,
+			extent = { 60, 38, },
+			numMipmaps = 1,
+			numStrippedMipmaps = 0,
+		},
 		[ "terrain/materials/utg_rock_dark/tex/utg_rock_dark_alb.dds" ] = { 
 			channels = 4,
 			extent = { 2048, 2048, },
