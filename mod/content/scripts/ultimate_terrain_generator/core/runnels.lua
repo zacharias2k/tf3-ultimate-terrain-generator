@@ -12,6 +12,7 @@ HOW
   patches (PATCH_WL) flute some walls deeply and others hardly, so the runnels are not evenly spaced.
   The streaks are shaped into straight-sided V runnels with broad flat-topped ribs, roughened by an unaveraged finer lattice, and cut DEPTH metres (times the slider, harder rock deeper)
   into the wall. The mean is about zero, so the wall keeps its height; nothing runs after it that smooths.
+  In the runnel floors, small steps (STEP_H) break the fall: chockstones and drops.
 USE (pipeline, after rockerosion.run, before detail.talus)
   runnels.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win)   -- strength 0: returns at once, heights untouched
 ]]
@@ -32,6 +33,9 @@ M.GAIN = 2.2        -- scales the averaged noise back to about -1 .. 1
 M.COARSE = 3        -- a second, coarser set of streaks (SPACING x this) for a few wide couloirs ...
 M.COARSE_W = 1.4    -- ... weighted this much against the fine ones (irregular spacing)
 M.ROUGH = 0.35      -- share of rough breaks (lattice at SPACING x 0.6 = 7 m, not averaged)
+M.STEP_H = 8        -- metres: height of the steps in the runnel floors (4 .. 12; 5 hardly showed on the 4 m grid) ...
+M.STEP_K = 0.7      -- ... lowered by this share of a step (treads keep 30 % of the slope)
+M.STEP_W = 0.6      -- the runnel floor and its sides: |streak value| below this
 M.PATCH_WL = 300    -- metres: wavelength of the broad patches where the walls are fluted strongly or hardly at all
 
 
@@ -109,7 +113,20 @@ function M.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win)
 						-- rough breaks along the runnels: a fine lattice read straight (no fall-line average)
 						shape = 1.05 * (shape + M.ROUGH * lat(x / 0.6 + 4111, y / 0.6 + 2237))
 						local kh = Kc and coarse(Kc, x, y) or 1
-						dH[k] = D * w * pa * (0.6 + 0.4 * kh) * shape
+						local amp = w * pa * (0.6 + 0.4 * kh) * strength
+						local d = D / strength * amp * shape
+						-- steps in the runnel floor: a sawtooth on the height (STEP_H metres, varying), shifted by a
+						-- broad noise so neighbouring runnels step at different heights. Lowering by STEP_K x the
+						-- sawtooth leaves treads at (1 - STEP_K) of the slope and a drop at each tooth: never flat,
+						-- never a hollow.
+						local gm = max(0, 1 - abs(v) / M.STEP_W)
+						if gm > 0 then
+							local sh = M.STEP_H * (1 + 0.5 * lat(x / 3 + 1709, y / 3 + 2903))
+							local z = H[k] + sh * 2 * lat(x / 4 + 5303, y / 4 + 6151)
+							local saw = z / sh - floor(z / sh)
+							d = d - M.STEP_K * sh * saw * gm * min(1, 1.5 * amp) -- (capped: deeper would leave a hollow)
+						end
+						dH[k] = d
 					end
 				end
 			end
