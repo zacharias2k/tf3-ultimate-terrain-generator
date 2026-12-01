@@ -92,8 +92,8 @@ return {
 		},
 		[ "terrain/materials/utg_rock_t1/tex/utg_rock_t1_alb.dds" ] = { 
 			channels = 4,
-			extent = { 2048, 2048, },
-			numMipmaps = 12,
+			extent = { 4096, 4096, },
+			numMipmaps = 13,
 			numStrippedMipmaps = 0,
 		},
 		[ "terrain/materials/utg_rock_t1/tex/utg_rock_t1_mgah.dds" ] = { 
@@ -104,8 +104,8 @@ return {
 		},
 		[ "terrain/materials/utg_rock_t1/tex/utg_rock_t1_nrm.dds" ] = { 
 			channels = 4,
-			extent = { 2048, 2048, },
-			numMipmaps = 12,
+			extent = { 4096, 4096, },
+			numMipmaps = 13,
 			numStrippedMipmaps = 0,
 		},
 		[ "terrain/materials/utg_rock_t1/utg_rock_t1@2x.tga" ] = { 
@@ -116,8 +116,8 @@ return {
 		},
 		[ "terrain/materials/utg_rock_t2/tex/utg_rock_t2_alb.dds" ] = { 
 			channels = 4,
-			extent = { 2048, 2048, },
-			numMipmaps = 12,
+			extent = { 4096, 4096, },
+			numMipmaps = 13,
 			numStrippedMipmaps = 0,
 		},
 		[ "terrain/materials/utg_rock_t2/tex/utg_rock_t2_mgah.dds" ] = { 
@@ -128,8 +128,8 @@ return {
 		},
 		[ "terrain/materials/utg_rock_t2/tex/utg_rock_t2_nrm.dds" ] = { 
 			channels = 4,
-			extent = { 2048, 2048, },
-			numMipmaps = 12,
+			extent = { 4096, 4096, },
+			numMipmaps = 13,
 			numStrippedMipmaps = 0,
 		},
 		[ "terrain/materials/utg_rock_t2/utg_rock_t2@2x.tga" ] = { 
@@ -140,8 +140,8 @@ return {
 		},
 		[ "terrain/materials/utg_rock_t3/tex/utg_rock_t3_alb.dds" ] = { 
 			channels = 4,
-			extent = { 2048, 2048, },
-			numMipmaps = 12,
+			extent = { 4096, 4096, },
+			numMipmaps = 13,
 			numStrippedMipmaps = 0,
 		},
 		[ "terrain/materials/utg_rock_t3/tex/utg_rock_t3_mgah.dds" ] = { 
@@ -152,8 +152,8 @@ return {
 		},
 		[ "terrain/materials/utg_rock_t3/tex/utg_rock_t3_nrm.dds" ] = { 
 			channels = 4,
-			extent = { 2048, 2048, },
-			numMipmaps = 12,
+			extent = { 4096, 4096, },
+			numMipmaps = 13,
 			numStrippedMipmaps = 0,
 		},
 		[ "terrain/materials/utg_rock_t3/utg_rock_t3@2x.tga" ] = { 
@@ -164,8 +164,8 @@ return {
 		},
 		[ "terrain/materials/utg_rock_t4/tex/utg_rock_t4_alb.dds" ] = { 
 			channels = 4,
-			extent = { 2048, 2048, },
-			numMipmaps = 12,
+			extent = { 4096, 4096, },
+			numMipmaps = 13,
 			numStrippedMipmaps = 0,
 		},
 		[ "terrain/materials/utg_rock_t4/tex/utg_rock_t4_mgah.dds" ] = { 
@@ -176,8 +176,8 @@ return {
 		},
 		[ "terrain/materials/utg_rock_t4/tex/utg_rock_t4_nrm.dds" ] = { 
 			channels = 4,
-			extent = { 2048, 2048, },
-			numMipmaps = 12,
+			extent = { 4096, 4096, },
+			numMipmaps = 13,
 			numStrippedMipmaps = 0,
 		},
 		[ "terrain/materials/utg_rock_t4/utg_rock_t4@2x.tga" ] = { 

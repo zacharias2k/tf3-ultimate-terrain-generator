@@ -1,6 +1,6 @@
 function data()
 return {
-	name = _("Alpine rock test 3 (Rock035, ambientCG CC0)"),
+	name = _("Alpine rock test 3 (Rock027, ambientCG CC0)"),
 
 	icon = "utg_rock_t3.tga",
 	previewIcon = "utg_rock_t3.tga",
@@ -10,7 +10,7 @@ return {
 	overlayTexture = "ultimate_terrain_generator::/terrain/materials/utg_rock_light/tex/utg_rock_overlay.dds",
 	desc = _("Paint the ground with the materials brush."),
 
-	detailSize = 1 / 64,
+	detailSize = 1 / 128,
 	overlaySize = 0.000667,
 	overlayStrength = 0.25,
 
