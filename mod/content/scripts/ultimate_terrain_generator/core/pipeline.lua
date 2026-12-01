@@ -69,6 +69,9 @@ M.PIT_DEPTH = 0.5               -- organisation-field units: shallower pits are 
 -- Advanced settings (run 5: the owner asked for more control than presets): multipliers on the designed values,
 -- 1 = as designed, clamped to 0 .. max. Order = Studio order; group = the Studio's heading above the slider; needs = the
 -- preset key the slider's effect needs (shapes TYPES[].preset): the Studio hides it on map types without that key.
+-- effects that follow the Rock beds slider (no slider of their own; owner 2026-12-01): key = default switch
+M.FOLLOW_STRATA = { joints = 1 }
+
 M.TUNE = {
 	{ key = "height", max = 2, group = "Landscape" },     -- overall height: the Relief target (landform.RELIEF_P99), hills included
 	{ key = "hills", max = 2, group = "Landscape" },      -- share of the land that is hill country (landform.HILL_COVER)
@@ -80,7 +83,6 @@ M.TUNE = {
 	{ key = "geology", max = 2, group = "Rock and erosion", needs = "geology" }, -- rock hardness: bands along the range, inclusions (geology.lua)
 	{ key = "rockSteps", max = 2, group = "Rock and erosion", needs = "geology" }, -- rock walls where hard rock lies above softer rock (detail.lua)
 	{ key = "strata", max = 2, group = "Rock and erosion", needs = "geology" }, -- rock beds: hard beds stand as walls, soft beds weather back (detail.lua)
-	{ key = "joints", max = 2, group = "Rock and erosion", needs = "geology" }, -- walls break along vertical joints (joints.lua)
 	{ key = "runnels", max = 2, group = "Rock and erosion", needs = "geology" }, -- runnels and ribs down steep rock walls (runnels.lua)
 	{ key = "talus", max = 2, group = "Rock and erosion", needs = "geology" }, -- scree cones below the rock walls (detail.talus)
 	{ key = "glacier", max = 2, group = "Rock and erosion", needs = "glacier" }, -- ice-age glaciers: troughs, cirques (glacier.lua)
@@ -118,6 +120,12 @@ function M.normalise(settings)
 	for _, t in ipairs(M.TUNE) do
 		local v = tonumber(settings and settings.tune and settings.tune[t.key]) or 1
 		tune[t.key] = min(t.max, max(0, v))
+	end
+	-- effects without a slider of their own: they follow Rock beds (tune.strata). Internal switches, 1 = on, 0 = the map
+	-- exactly as without them (settings.tune may set them for tests; the Studio does not show them)
+	for key, def in pairs(M.FOLLOW_STRATA) do
+		local v = tonumber(settings and settings.tune and settings.tune[key]) or def
+		tune[key] = max(0, min(1, v))
 	end
 	s.tune = tune
 	return s
@@ -187,7 +195,7 @@ function M.run(settings, map, hooks)
 	if lf.strata then
 		if s.tune.joints > 0 then
 			ctx.note("Cracking the walls along their joints")
-			joints.run(H, Wf, Hf, lf.strata, g, s.tune.joints, s.seed, ctx)
+			joints.run(H, Wf, Hf, lf.strata, g, 2 * s.tune.joints * s.tune.strata, s.seed, ctx) -- Rock beds 100 %: joints x 2
 		end
 		ctx.note("Weathering the rock")
 		rockerosion.run(H, Wf, Hf, lf.strata, shape.K, g, s, s.seed, ctx)
