@@ -1,0 +1,4 @@
+The rock textures utg_rock_base (Rock031), utg_rock_zones (Rock037), utg_rock_accent (Rock030) and
+utg_limestone (Rock027), and the snow textures utg_snow and utg_snow_b (Snow008A, utg_snow_b mirrored)
+are made from ambientCG materials (https://ambientcg.com), released under CC0 1.0 (public domain).
+Recoloured and resized for Transport Fever 3.
