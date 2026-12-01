@@ -11,6 +11,8 @@ HOW (basic version, coarse on purpose: 45 m joints only roughened the wall faces
   Along a joint the rock is cut down towards the lower ground REACH metres further along the crack (at most CAP of that
   drop, at most DEPTH metres): where a joint crosses a wall the cut eats back from the wall foot into its top, so the
   wall edge zigzags and towers stand between the cuts. Gentle ground has no drop along the joint and keeps its shape.
+  Each joint has its own width and depth (most are shallow notches, few deep cuts); the cross-section is a V, and a
+  cut widens upwards like a funnel (v2's equal, straight-sided slots looked milled; owner 2026-12-01).
   Runs before the rock erosion, so water, rockfall and scree work on the cuts.
 USE (pipeline, before rockerosion.run)
   joints.run(H, Wf, Hf, mask, g, strength, seed, ctx)   -- strength 0: returns at once, heights untouched
@@ -30,6 +32,10 @@ M.REACH = 90        -- ... and how far along the joint it looks for lower ground
 M.CAP = 0.7         -- a cut takes at most this share of the drop to that lower ground
 M.DROP0 = 25        -- metres of drop within REACH where cuts start ...
 M.DROP1 = 60        -- ... and are full (gentle ground has no drop and keeps its shape)
+M.WIDTH = { 0.4, 1.5 } -- each joint's width, times HALF_W
+M.DEPTH_MIN = 0.15  -- each joint's depth: DEPTH_MIN .. 1 (squared: most stay shallow)
+M.FUNNEL = 0.35     -- width at the wall foot (share of the full width) ...
+M.FUNNEL_H = 150    -- ... full width this many metres of drop higher up
 M.WAVE = 15         -- metres: the joints wander sideways this much ...
 M.WAVE_WL = 400     -- ... over this wavelength
 M.GAP_WL = 500      -- metres: a joint shows in pieces about this long ...
@@ -51,24 +57,31 @@ function M.run(H, Wf, Hf, mask, g, strength, seed, ctx)
 	local sets = {}
 	for n, a in ipairs({ a1, a2 }) do
 		local shift = {}
-		for k = 0, 1023 do shift[k] = (rng:next() * 2 - 1) * M.JITTER end
-		sets[n] = { c = cos(a), s = sin(a), shift = shift,
+		local wid, dep = {}, {}
+		for k = 0, 1023 do
+			shift[k] = (rng:next() * 2 - 1) * M.JITTER
+			wid[k] = M.WIDTH[1] + (M.WIDTH[2] - M.WIDTH[1]) * rng:next() -- each joint its own width ...
+			dep[k] = M.DEPTH_MIN + (1 - M.DEPTH_MIN) * rng:next() ^ 2 -- ... and depth: many shallow notches, few deep cuts
+		end
+		sets[n] = { c = cos(a), s = sin(a), shift = shift, wid = wid, dep = dep,
 			wave = noise.perlin(noise.derive(seed, "joints wave " .. n)),
 			gap = noise.perlin(noise.derive(seed, "joints gap " .. n)) }
 	end
 	local S, HW = M.SPACING, M.HALF_W
 	-- notch depth of one set at (x, y): 0 .. 1
-	local function notch(st, x, y)
+	-- cut of one set at (x, y), 0 .. 1; fw widens the cut (the funnel: narrow at the wall foot, wide higher up)
+	local function notch(st, x, y, fw)
 		local u = x * st.c + y * st.s + M.WAVE * st.wave(x / M.WAVE_WL, y / M.WAVE_WL) * 2
 		local v = -x * st.s + y * st.c
 		local best = 0
 		local i0 = floor(u / S)
 		for i = i0 - 1, i0 + 1 do
-			local d = abs(u - (i + 0.5 + st.shift[i % 1024]) * S)
-			if d < HW then
-				-- broken into pieces: a noise along the joint (its own per joint)
-				local t = 1 - d / HW
-				local q = t * t * (3 - 2 * t) * smoothstep(M.GAP, M.GAP + 0.2, st.gap(v / M.GAP_WL, i * 7.31))
+			local ii = i % 1024
+			local hw = HW * st.wid[ii] * fw
+			local d = abs(u - (i + 0.5 + st.shift[ii]) * S)
+			if d < hw then
+				-- V-shaped cross-section, broken into pieces by a noise along the joint (its own per joint)
+				local q = (1 - d / hw) * st.dep[ii] * smoothstep(M.GAP, M.GAP + 0.2, st.gap(v / M.GAP_WL, i * 7.31))
 				if q > best then best = q end
 			end
 		end
@@ -97,15 +110,17 @@ function M.run(H, Wf, Hf, mask, g, strength, seed, ctx)
 				local cut = 0
 				for n = 1, 2 do
 					local st = sets[n]
-					local q = notch(st, x, y)
-					if q > 0 then
-						-- lower ground along the joint, either way: the cut follows the crack, from the wall foot back
-						-- into the top of the wall; a joint along the contour finds no drop and cuts nothing
-						local tx, ty = -st.s * R, st.c * R
-						local ha, hb = hAt(x + tx, y + ty), hAt(x - tx, y - ty)
-						local low = min(ha or H[k], hb or H[k])
-						local drop = H[k] - low
-						if drop > M.DROP0 then
+					-- lower ground along the joint, either way: the cut follows the crack, from the wall foot back
+					-- into the top of the wall; a joint along the contour finds no drop and cuts nothing
+					local tx, ty = -st.s * R, st.c * R
+					local ha, hb = hAt(x + tx, y + ty), hAt(x - tx, y - ty)
+					local low = min(ha or H[k], hb or H[k])
+					local drop = H[k] - low
+					if drop > M.DROP0 then
+						-- the funnel: the drop grows with the height above the wall foot
+						local fw = M.FUNNEL + (1 - M.FUNNEL) * smoothstep(M.DROP0, M.FUNNEL_H, drop)
+						local q = notch(st, x, y, fw)
+						if q > 0 then
 							local c = q * smoothstep(M.DROP0, M.DROP1, drop) * min(D, M.CAP * drop)
 							if c > cut then cut = c end
 						end
