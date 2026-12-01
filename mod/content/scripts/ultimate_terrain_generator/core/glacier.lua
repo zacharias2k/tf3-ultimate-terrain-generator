@@ -17,7 +17,12 @@ M.ELA = 0.85    -- ice-age snow line: height percentile of the land (3d) at the 
 M.ELA_DROP = 0.2 -- ... lowered by this per unit of Glaciers (100 %: 0.65, 200 %: 0.45). Glaciers v2 (owner 2026-12-01):
                  -- the slider is the strength of the ice age; a high snow line gave ice only on the summits, and on
                  -- maps up to about 10 km no glacier at all
-function M.elaShare(strength) return max(0.3, M.ELA - M.ELA_DROP * (strength or 1)) end
+M.ELA_LOW = 0.1  -- ... and from 100 % on down to this at 500 % (owner 2026-12-01: slider up to 500 %)
+function M.elaShare(strength)
+	local s = strength or 1
+	if s <= 1 then return M.ELA - M.ELA_DROP * s end
+	return max(M.ELA_LOW, M.ELA - M.ELA_DROP - (M.ELA - M.ELA_DROP - M.ELA_LOW) * (s - 1) / 4)
+end
 M.MELT = 5    -- melting below the snow line: cells of area lost per node at sea level (tongue length)
 M.FLOOR = 380  -- metres: trough floor half-width for 1 km^2 of net accumulation area (times sqrt)
 M.MAX = 900    -- metres: widest floor half-width

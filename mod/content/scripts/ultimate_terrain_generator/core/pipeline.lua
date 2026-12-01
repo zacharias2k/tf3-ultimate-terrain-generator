@@ -87,7 +87,7 @@ M.TUNE = {
 	{ key = "runnels", max = 2, group = "Rock and erosion", needs = "geology" }, -- runnels and ribs down steep rock walls (runnels.lua)
 	{ key = "rockFolding", max = 2.5, count = 4, zero = true, group = "Rock and erosion", needs = "geology" }, -- deformation events: 4 x this (0 .. 10; the Studio shows the count; geology.lua, detail.lua)
 	{ key = "talus", max = 2, group = "Rock and erosion", needs = "geology" }, -- scree cones below the rock walls (detail.talus)
-	{ key = "glacier", max = 2, group = "Rock and erosion", needs = "glacier" }, -- ice-age glaciers: troughs, cirques (glacier.lua)
+	{ key = "glacier", max = 5, group = "Rock and erosion", needs = "glacier" }, -- ice-age glaciers: troughs, cirques (glacier.lua)
 	{ key = "passHeight", max = 2, group = "Passes", needs = "passes" }, -- how high the pass cols lie (0 = as before)
 	{ key = "passValleys", max = 1, group = "Passes", needs = "passNotch" }, -- routes climb two valleys to a col instead of a cut (passes.trace; 0 = cut)
 	{ key = "passCount", max = 2.5, count = 2, group = "Passes", needs = "passes" }, -- number of passes: 2 x this (1 .. 5; the Studio shows the count)
