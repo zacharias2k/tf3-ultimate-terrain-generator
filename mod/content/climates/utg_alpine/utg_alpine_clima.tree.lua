@@ -1653,101 +1653,10 @@ return {
 				params = { 
 					dither = true,
 					key = "utg_rock_variant",
-					materialType = "::/terrain/materials/rock_sub_01/rock_sub_01.tmat",
+					materialType = "::/terrain/materials/qry_rck_02/qry_rck_02.tmat",
 					order = 2050,
 				},
 				position = { 0.26, -0.1, },
-			},
-			{ 
-				color = { 0.01, 0.1, 0.2, 0.6, },
-				inputs = { 
-					seed = { 
-						key = "seed",
-						nodeName = "data_gen",
-					},
-				},
-				layerType = "fractal_noise_map",
-				name = "utg cliff noise",
-				params = { 
-					frequency = 0.003,
-					gain = 0.5,
-					lacunarity = 3,
-					numOctaves = 3,
-				},
-				position = { 0.2, -0.13, },
-			},
-			{ 
-				color = { 0.01, 0.1, 0.2, 0.6, },
-				inputs = { 
-					in1 = { 
-						key = "out",
-						nodeName = "utg cliff noise",
-					},
-				},
-				layerType = "map_clamp_map",
-				name = "utg cliff patches",
-				params = { 
-					clamp = true,
-					from_x = -0.5,
-					from_y = -0.15,
-					to_x = 0,
-					to_y = 1,
-				},
-				position = { 0.22, -0.13, },
-			},
-			{ 
-				color = { 0.01, 0.1, 0.2, 0.6, },
-				inputs = { 
-					in1 = { 
-						key = "out",
-						nodeName = "gradient_map0",
-					},
-				},
-				layerType = "map_clamp_map",
-				name = "utg cliff steep",
-				params = { 
-					clamp = true,
-					from_x = 1.4,
-					from_y = 2.2,
-					to_x = 0,
-					to_y = 1,
-				},
-				position = { 0.22, -0.15, },
-			},
-			{ 
-				color = { 0.01, 0.1, 0.2, 0.6, },
-				inputs = { 
-					in1 = { 
-						key = "out",
-						nodeName = "utg cliff steep",
-					},
-					in2 = { 
-						key = "out",
-						nodeName = "utg cliff patches",
-					},
-				},
-				layerType = "mul_map",
-				name = "utg cliff mask",
-				params = { },
-				position = { 0.24000000000000002, -0.14, },
-			},
-			{ 
-				color = { 0.01, 0.1, 0.2, 0.6, },
-				inputs = { 
-					material = { 
-						key = "out",
-						nodeName = "utg cliff mask",
-					},
-				},
-				layerType = "material_index_output",
-				name = "utg rock cliff",
-				params = { 
-					dither = true,
-					key = "utg_rock_cliff",
-					materialType = "::/terrain/materials/clf_rck_01/clf_rck_01.tmat",
-					order = 2100,
-				},
-				position = { 0.26, -0.14, },
 			},
 			{ 
 				color = { 0.01, 0.1, 0.2, 0.6, },
