@@ -9,7 +9,7 @@ return {
 				cargoTypesExcluded = { },
 				cargoTypesIncluded = { },
 			},
-			name = _("Temperate (Alpine rock)"),
+			name = _("Alpine"),
 		},
 		editorOnly = false,
 		order = 0,

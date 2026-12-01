@@ -8,7 +8,7 @@ return {
 			cargoTypesExcluded = { },
 			cargoTypesIncluded = { },
 		},
-		name = _("UTG finishing pass (Temperate, alpine rock)"),
+		name = _("UTG finishing pass (Alpine)"),
 	},
 	editorOnly = true,
 	isImportGenerator = true,
