@@ -33,8 +33,11 @@ local M = {}
 local floor, sqrt, max, min, abs = math.floor, math.sqrt, math.max, math.min, math.abs
 
 M.CELL = 32         -- metres: drainage grid (and the troughs')
-M.KEEP_DETAIL = 0.25 -- share of the rock detail kept on polished trough floors
-M.POLISH = { 3, 25 } -- metres the trough cut: from the first the rock detail is ground off, fully from the second
+M.KEEP_DETAIL = 0.08 -- share of the rock detail kept on polished trough floors
+M.POLISH = { 0.5, 8 } -- metres the trough cut: from the first the rock detail is ground off, fully from the second
+M.GRIND_R = 4         -- 4 m nodes: last grinding of everything the ice lowered (troughs, cirques, outflows) toward a
+                      -- blurred surface (two box passes of this radius, ~70 m); bumps off, dips filled, same depth
+M.GRIND_SLOPE = { 0.7, 1.4 } -- slopes: full grinding below the first, none above the second (walls stay walls)
 M.TROUGH_SKIP = 10  -- metres: cirques are neither placed nor carved where the trough cut this much
 M.TROUGHS = true    -- Glaciers v2: the troughs are ground here, late (landform's early troughs are off)
 M.ELA = nil         -- ice-age snow line: glacier.elaShare(strength), the same as the troughs
@@ -171,6 +174,7 @@ function M.run(H, Wf, Hf, walls, strength, seed, ctx)
 		local Tc = {}
 		for k = 1, n do Tc[k] = Hc[k] end
 		grid.blur(Tc, w, h, 2, nil, ctx) -- (no 32 m facets on the polished floors)
+		grid.blur(Tc, w, h, 2, nil, ctx) -- (owner 2026-12-01: the ice grinds bumps off more, at the same depth)
 		grid.blur(Tc, w, h, 1, nil, ctx)
 		if any then
 			for j = 0, Hf - 1 do
@@ -195,7 +199,9 @@ function M.run(H, Wf, Hf, walls, strength, seed, ctx)
 							local z1 = H[q] + d
 							-- (a little of the detail stays: polished rock, not plastic)
 							local Gi = (Fz[k] * (1 - tx) + Fz[k + 1] * tx) * (1 - ty) + (Fz[k + w] * (1 - tx) + Fz[k + w + 1] * tx) * ty
-							local z2 = min(H[q], T + M.KEEP_DETAIL * (H[q] - Gi))
+							-- (bumps ground off and dips evened out to the trough surface - the ice leaves a smooth floor, at
+							--  the same depth; owner 2026-12-01: 'grind unevenness more aggressively')
+							local z2 = min(H[q], T + M.KEEP_DETAIL * (z1 - T))
 							if not H0[q] then H0[q] = H[q] end
 							H[q] = max(min(H[q], M.KEEP), z1 + wpol * (z2 - z1))
 						end
@@ -366,6 +372,29 @@ function M.run(H, Wf, Hf, walls, strength, seed, ctx)
 				end
 			end
 			q = recv[q]
+		end
+	end
+
+	-- 4b. grinding: the ice smooths everything it covered - bumps ground off, dips filled - toward a blurred surface;
+	--     the blur keeps the mean, so the depth stays (owner 2026-12-01: 'grind unevenness more aggressively,
+	--     without changing the depth much'). Never above the surface before the ice, never on steep walls
+	if next(H0) then
+		local S = {}
+		for k = 1, Wf * Hf do S[k] = H[k] end
+		grid.blur(S, Wf, Hf, M.GRIND_R, nil, ctx)
+		grid.blur(S, Wf, Hf, M.GRIND_R, nil, ctx)
+		local p0, p1, s0, s1 = M.POLISH[1], M.POLISH[2], M.GRIND_SLOPE[1], M.GRIND_SLOPE[2]
+		for k, z0 in pairs(H0) do
+			local i, j = (k - 1) % Wf, floor((k - 1) / Wf)
+			if i > 0 and j > 0 and i < Wf - 1 and j < Hf - 1 then
+				local wl = min(1, max(0, (z0 - H[k] - p0) / (p1 - p0)))
+				local gx, gy = (S[k + 1] - S[k - 1]) / 8, (S[k + Wf] - S[k - Wf]) / 8
+				local ws = min(1, max(0, (s1 - sqrt(gx * gx + gy * gy)) / (s1 - s0)))
+				local wt = wl * ws * (1 - M.KEEP_DETAIL)
+				if wt > 0 and H[k] > 0.5 then
+					H[k] = max(min(H[k], M.KEEP), min(z0, H[k] + wt * (S[k] - H[k])))
+				end
+			end
 		end
 	end
 
