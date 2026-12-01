@@ -37,14 +37,14 @@ M.HEAD_BELOW = 0.15 -- cirques sit down to this share of (top - snow line) below
 M.HEAD_AREA = 0.06e6 -- m^2 of snow area a valley has gathered where its cirque sits
 M.R_K = 0.6         -- cirque radius: this x sqrt(snow area) ...
 M.R_MIN = 150       -- ... from (metres)
-M.R_MAX = 600       -- ... to
+M.R_MAX = 1100      -- ... to
 M.SPACE = 1.0       -- cirques at least this x (sum of the radii) apart
 M.UPHILL = 0.5      -- centre: this x the radius up the slope from the head
 M.START = 0.6       -- first pass at this x the radius, growing to the full radius over ...
 M.GROW_PASSES = 4   -- ... this many passes, the centre moving up the slope by ...
 M.RETREAT = 0.15    -- ... this x the radius each pass
 M.WOBBLE = 0.3      -- the edge wanders by this share (rounded, not round)
-M.STEP = 15         -- metres carved per pass at the floor (x strength), less and less up the back wall
+M.STEP = 22         -- metres carved per pass at the floor (x strength), less and less up the back wall
 M.UP = 0.45         -- the carving fades out this many radii of height above the floor
 M.FLOOR = 0.12      -- the floor falls to the opening at this slope ...
 M.DISH = 0.1        -- ... and rises by this x the radius towards the walls
@@ -146,7 +146,9 @@ function M.run(H, Wf, Hf, walls, strength, seed, ctx)
 	for k = 1, n do if isC[k] and recv[k] > 0 then hasUp[recv[k]] = true; nUp[recv[k]] = (nUp[recv[k]] or 0) + 1 end end
 	local heads = {}
 	for k = 1, n do
-		if isC[k] and not hasUp[k] and recv[k] > 0 then
+		-- valley heads, and confluences of high valleys: there the bowls of several heads merge into one large cirque
+		-- (placed first, the largest win; with heads only, all cirques came out small - owner 2026-12-01)
+		if isC[k] and recv[k] > 0 and (not hasUp[k] or (nUp[k] or 0) >= 2) then
 			-- the way the ice leaves: a few cells down the drainage (one step is only one of eight directions)
 			local e = k
 			for _ = 1, 4 do if recv[e] > 0 then e = recv[e] end end
