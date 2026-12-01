@@ -544,7 +544,7 @@ return {
 				inputs = { 
 					material = { 
 						key = "out",
-						nodeName = "Compare map  #0",
+						nodeName = "utg scree not on walls",
 					},
 				},
 				layerType = "material_index_output",
@@ -1405,6 +1405,8 @@ return {
 				params = { },
 				position = { 0.1, -0.12, },
 			},
+			{ color = { 0.01, 0.1, 0.2, 0.6, }, inputs = { in1 = { key = "out", nodeName = "gradient_map0", }, }, layerType = "map_clamp_map", name = "utg scree slope cut", params = { clamp = true, from_x = 0.55, from_y = 0.85, to_x = 1, to_y = 0, }, position = { 0.1, -0.13, }, },
+			{ color = { 0.01, 0.1, 0.2, 0.6, }, inputs = { in1 = { key = "out", nodeName = "Compare map  #0", }, in2 = { key = "out", nodeName = "utg scree slope cut", }, }, layerType = "mul_map", name = "utg scree not on walls", params = { }, position = { 0.11, -0.13, }, },
 			{ 
 				color = { 0.01, 0.1, 0.2, 0.6, },
 				inputs = { 
@@ -1744,7 +1746,7 @@ return {
 			{ 
 				color = { 0.01, 0.1, 0.2, 0.6, },
 				inputs = { 
-					in1 = { key = "out", nodeName = "Compare map  #0", },
+					in1 = { key = "out", nodeName = "utg scree not on walls", },
 					in2 = { key = "out", nodeName = "utg dark select", },
 				},
 				layerType = "mul_map",
