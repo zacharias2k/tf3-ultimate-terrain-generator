@@ -61,6 +61,9 @@ M.FAULT_W = 25         -- metres: half-width of the fault zone (narrow: the unit
 M.SLIVER_W = 70        -- metres: half-width of the sliver strip along a fault ...
 M.SLIVER = 0.25        -- ... where a noise along it is above this (about 40 % of its length): rock from halfway
 M.DOME_R = { 1500, 3000 } -- metres: radius of the dome (older rock in a window)
+M.SMALL_FOLDS = 0.5    -- small folds on the large ones (parasitic folds): this many per event ...
+M.SMALL_WL = { 350, 800 } -- ... wavelength from .. to (metres; the coarse grid is 16 - 64 m) ...
+M.SMALL_A = { 50, 140 }   -- ... amplitude from .. to (metres)
 M.POCKET = { 1400, 800 } -- metres: soft pocket on a pass col, along and across the pass
 
 local smoothstep = grid.smoothstep
@@ -207,6 +210,10 @@ function M.build(shape, g, seed, ctx, folding)
 				EV[#EV + 1] = { kind = "fault", cx = W * (0.15 + 0.7 * er:next()), cy = Hm * (0.15 + 0.7 * er:next()), tx = tx, ty = ty,
 					L = L, curv = (er:next() * 2 - 1) * 0.25, d = lerp(M.FAULT_D), across = 0.3 + 0.5 * er:next(), gate = er:next() * 1000 }
 			end
+		end
+		for _ = 1, floor(NE * M.SMALL_FOLDS + 0.5) do -- parasitic folds: small waves at any angle near the range
+			local ax, ay = dir(0.6)
+			EV[#EV + 1] = { kind = "fold", ax = ax, ay = ay, lam = lerp(M.SMALL_WL), A = lerp(M.SMALL_A), ph = er:next() * 2 * math.pi }
 		end
 		for e = #EV, 2, -1 do local q = er:int(1, e); EV[e], EV[q] = EV[q], EV[e] end -- folds and faults in random order
 		if NE >= 3 then

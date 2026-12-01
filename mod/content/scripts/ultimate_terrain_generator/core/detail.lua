@@ -45,6 +45,9 @@ M.STRATA_FACIES_WL = 4000-- metres: a hard bed changes along its run over this d
 M.STRATA_VAR = 0.6    -- bed thickness variation (tune.bedThickness, owner 2026-12-01): amplitude per unit of the slider ...
 M.STRATA_VAR_L = { 180, 470 } -- ... of two vertical waves (metres of the bed pile) that squeeze and stretch the beds ...
 M.STRATA_VAR_WL = { 450, 800 }
+M.STRATA_BOUD_WL = 260 -- metres: Rock folding breaks the hard beds into blocks along their run (boudinage, owner
+                        -- 2026-12-01): gaps where a noise over this wavelength is below ...
+M.STRATA_BOUD = { -0.75, 0.3 } -- ... from + per folding unit (4 events: -0.45, about 15 % gaps; 10: 0, about 40 %)
 M.STRATA_VAR_RUN = 150  -- metres: with bed thickness a bed pair pushes the ground at most 5 m + slope x this
 M.STRATA_VAR_FLOOR = 3    -- metres: with bed thickness, ground is not pushed below this (or below where it was)
 M.STRATA_CHAOS = { 14, 22 }     -- metres (x2 in noise units ~ +-0.7): small-scale wander of the beds' offset ...
@@ -246,7 +249,7 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 	local dipA = noise.rng(noise.derive(seed, "stratadip")):next() * 2 * math.pi
 	local sdx, sdy = M.STRATA_DIP * math.cos(dipA), M.STRATA_DIP * math.sin(dipA)
 	local scache = {}
-	local SROW = { {}, {}, {}, {} } -- (one row of the beds' smooth inputs, reused)
+	local SROW = { {}, {}, {}, {}, {} } -- (one row of the beds' smooth inputs, reused)
 	local function strataNoise(jt) -- per 16 m row: fold (m), facies field
 		local rr = scache[jt]
 		if rr then return rr end
@@ -271,6 +274,8 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 	-- over STRATA_CHAOS_WL, so band boundaries wiggle and interfinger instead of running as clean lines
 	local CH = strata and min(2, tn.rockFolding or 1) or 0
 	local cn = CH > 0 and noise.perlin(noise.derive(seed, "strata chaos"))
+	local BDT = M.STRATA_BOUD[1] + M.STRATA_BOUD[2] * (strata and min(2.5, tn.rockFolding or 1) or 0)
+	local bn = strata and BDT > -0.72 and noise.perlin(noise.derive(seed, "strata boudins"))
 	local vcache = {}
 	local vn = BV > 0 and noise.perlin(noise.derive(seed, "strata thickness"))
 	local VPH = { 0, 0 }
@@ -403,7 +408,7 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 		local useT = tmpT ~= nil
 		-- the beds' smooth inputs (strength, offset, facies, slope) every 16 m along the row, read linearly in between:
 		-- evaluating the cubics per 4 m node cost a third of the beds' time; the bed boundaries stay per node and sharp
-		local ST, OF, FA, SB
+		local ST, OF, FA, SB, BD
 		local vA, vB, vfy
 		if useT and BV > 0 then
 			local jt = floor(j / 4)
@@ -413,7 +418,7 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 			local jt = floor(j / 4)
 			local tA, tB = strataNoise(jt), strataNoise(jt + 1)
 			local fy = (j % 4) / 4
-			ST, OF, FA, SB = SROW[1], SROW[2], SROW[3], SROW[4]
+			ST, OF, FA, SB, BD = SROW[1], SROW[2], SROW[3], SROW[4], SROW[5]
 			for it = 0, floor((Wf - 1) / 4) + 1 do
 				local i = min(Wf - 1, it * 4)
 				local p = 2 * floor(i / 4) + 1
@@ -424,6 +429,10 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 				-- the beds' offset: folded up near the crest, flat in the foreland (geology phi), plus a slow wave
 				OF[it] = fold + (tmpP and (w0 * tmpP[r0 + i] + w1 * tmpP[r1 + i] + w2 * tmpP[r2 + i] + w3 * tmpP[r3 + i])
 					or (i * 4 * sdx + j * 4 * sdy))
+				if bn then
+					local x, y = i * 4, j * 4
+					BD[it] = bn(x / M.STRATA_BOUD_WL, y / M.STRATA_BOUD_WL)
+				end
 				if CH > 0 then
 					local x, y = i * 4, j * 4
 					OF[it] = OF[it] + CH * (M.STRATA_CHAOS[1] * cn(x / M.STRATA_CHAOS_WL[1], y / M.STRATA_CHAOS_WL[1])
@@ -466,6 +475,11 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 						if hb and lb and hb.hard > 0 and lb.hard == 0 then
 							-- facies: the bed is hard only where its own noise says so (walls end along their run)
 							local hf = hb.hard * min(1, max(0, (fac + M.STRATA_FACIES - 0.35 * ((hb.id * 0.618) % 1)) * 3))
+							if bn then -- boudins: the hard bed broken into blocks, gaps between them
+								local bd = BD[it] + (BD[it + 1] - BD[it]) * fx
+								local tb = max(0, min(1, (bd - BDT) / 0.08))
+								hf = hf * tb * tb * (3 - 2 * tb)
+							end
 							if hf > 0 then
 								local z0, z1, z2 = lb.z0, lb.z1, hb.z1
 								if vA then z0, z1, z2 = gv(z0, a1, a2), gv(z1, a1, a2), gv(z2, a1, a2) end

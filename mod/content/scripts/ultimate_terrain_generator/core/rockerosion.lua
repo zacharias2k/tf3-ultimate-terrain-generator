@@ -45,6 +45,9 @@ M.TILE_K = 0.62     -- hardness a tile's samples need
 M.TILE_SHARE = 0.5  -- share of a tile's samples on steep hard rock
 M.JOINT_WL = 70     -- metres: spacing of the joints
 M.JOINT = 0.5       -- extra softness on a joint
+M.SPECK = 0.35      -- Rock folding (owner 2026-12-01): small hard and soft inclusions in the rock, this much hardness up or
+M.SPECK_WL = { 90, 40 } -- down at full folding (10 events: x 2.5 / 2.5 ... 4 events: x 1), over these wavelengths (metres);
+                        -- hard ones stand as towers and knobs, soft ones become notches (rock erosion makes no hollows)
 
 local smoothstep = grid.smoothstep
 
@@ -57,6 +60,8 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win)
 	local R = C / 4 -- 4 m nodes per cell
 	local nT = (T + 2 * MG) / C -- cells per tile side
 	local jn = noise.perlin(noise.derive(seed, "joints"))
+	local SP = M.SPECK * min(2.5, (settings.tune and settings.tune.rockFolding) or 1) / 2.5 * 2 -- (default 4 events: 0.28)
+	local sn = SP > 0 and noise.perlin(noise.derive(seed, "speckles"))
 	local wi0, wi1, wj0, wj1 = 0, Wf - 1, 0, Hf - 1
 	if win then wi0, wi1, wj0, wj1 = win[1], win[2], win[3], win[4] end
 	local function coarse(arr, x, y)
@@ -124,6 +129,11 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win)
 						fixed[k] = edge < MG or z < 20 -- (also cells off the map or outside the window: z = -1e9)
 						if not fixed[k] then
 							local kh = coarse(Kc, x, y)
+						if sn then -- speckles: spots where the noise is far from zero, hard (+) or soft (-)
+							local v = sn(x / M.SPECK_WL[1], y / M.SPECK_WL[1]) + 0.5 * sn(x / M.SPECK_WL[2] + 7.1, y / M.SPECK_WL[2] - 3.3)
+							local spot = smoothstep(0.3, 0.5, abs(v))
+							if spot > 0 then kh = max(0, min(1, kh + (v > 0 and 1 or -1) * SP * spot)) end
+						end
 							-- joints: thin weak lines (ridged noise) the couloirs follow
 							local jv = 1 - abs(jn(x / M.JOINT_WL, y / M.JOINT_WL))
 							jv = jv * jv * jv * jv
