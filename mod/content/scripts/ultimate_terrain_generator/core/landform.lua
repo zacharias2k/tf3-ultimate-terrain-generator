@@ -41,6 +41,7 @@ OUTPUT: { h = coarse heights, kind = {0 land, 1 sea, 2 lake, 3 estuary}, lakes =
 
 local grid = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/grid.lua"
 local glaciers = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/glacier.lua"
+local cirques = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/cirques.lua"
 local hydrology = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/hydrology.lua"
 local noise = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/noise.lua"
 local passes = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/passes.lua"
@@ -458,6 +459,12 @@ function M.build(shape, hydro, paths, fpNode, g, settings, ctx)
 	if glacier > 0 then
 		if ctx and ctx.note then ctx.note("Grinding out the glacier troughs") end
 		ice = glaciers.carve(H, g, sea, water, channel, order, recv, glacier, ctx)
+	end
+	-- 3d'. cirques (cirques.lua; follow Glaciers, internal switch tune.cirques): hollows above the snow line ground
+	--     out with a brush as large as the hollow, deepest at the bottom (also on maps too small for valley glaciers)
+	if glacier > 0 and (tune.cirques or 1) > 0 then
+		if ctx and ctx.note then ctx.note("Grinding out the cirques") end
+		cirques.carve(H, g, sea, water, glacier * (tune.cirques or 1), settings.seed, ctx)
 	end
 
 	-- 3c. strait banks (Sea Strait only: shape.plain / shape.bluff, shapes.lua; DESIGN 23), measured from the coast
