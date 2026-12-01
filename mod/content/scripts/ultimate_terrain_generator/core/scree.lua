@@ -23,7 +23,7 @@ local floor, sqrt, max, min = math.floor, math.sqrt, math.max, math.min
 
 M.CELL = 8          -- metres
 M.SRC_SLOPE = 1.0   -- m/m: cells steeper than this (45 degrees) shed rock ...
-M.VOL = 3.0         -- ... this many metres per cell at 100 % (x (slope - SRC_SLOPE + 0.5), at most 3x)
+M.VOL = 9.0         -- ... this many metres per cell at 100 % (owner 2026-12-01: 100 % = the former 300 %) (x (slope - SRC_SLOPE + 0.5), at most 3x)
 M.REPOSE = 0.65     -- m/m: angle of repose (33 degrees)
 M.MAX_STEPS = 400   -- cells a packet may roll
 
