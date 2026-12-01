@@ -23,7 +23,7 @@ local floor, sqrt, max, min = math.floor, math.sqrt, math.max, math.min
 
 M.CELL = 8          -- metres
 M.SRC_SLOPE = 1.0   -- m/m: cells steeper than this (45 degrees) shed rock ...
-M.VOL = 0.6         -- ... this many metres per cell at 100 % (x (slope - SRC_SLOPE + 0.5), at most 3x)
+M.VOL = 3.0         -- ... this many metres per cell at 100 % (x (slope - SRC_SLOPE + 0.5), at most 3x)
 M.REPOSE = 0.65     -- m/m: angle of repose (33 degrees)
 M.MAX_STEPS = 400   -- cells a packet may roll
 
@@ -83,7 +83,7 @@ function M.run(H, Wf, Hf, strength, ctx)
 				c = c + DJ[bd] * w + DI[bd] -- rolls on
 			else
 				-- laid down: up to REPOSE above the lowest neighbour (in a pit: up to it), never above where it fell from
-				local cap = (lz >= Z[c]) and lz or (lz + repose * DD[ld])
+				local cap = (lz >= Z[c]) and (lz + 0.05) or (lz + repose * DD[ld]) -- (a pit: up to just above its rim)
 				cap = min(cap, top - 1)
 				local room = cap - Z[c]
 				if room > 0 then
@@ -92,7 +92,7 @@ function M.run(H, Wf, Hf, strength, ctx)
 					vol = vol - dz
 				end
 				if vol < 0.01 then break end
-				if lz >= Z[c] and room <= 0 then break end -- (a pit filled to its rim and the rest has nowhere lower to go)
+				if Z[c] >= top - 1 then break end -- (filled up to where it fell from: the rest stays)
 				c = c + DJ[ld] * w + DI[ld]
 			end
 		end
