@@ -243,8 +243,8 @@ return {
 			}
 		},
 		desc = { 
-			description = _("Temperate with alpine rock: varied rock, cliffs on steep faces, scree on high gentle ground (Ultimate Terrain Generator)"),
-			name = _("Temperate (Alpine rock)"),
+			description = _("Alpine: large limestone and gneiss walls, scree in the rock's colour, wind-packed snow (Ultimate Terrain Generator)"),
+			name = _("Alpine"),
 		},
 		category = "temperate.clima",
 		economy = "::/economy/temperate.eco",
