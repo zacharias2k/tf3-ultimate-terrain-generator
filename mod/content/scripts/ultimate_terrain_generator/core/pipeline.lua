@@ -43,6 +43,7 @@ local runnels = require(P .. "runnels.lua")
 local joints = require(P .. "joints.lua")
 local cirques = require(P .. "cirques.lua")
 local sediment = require(P .. "sediment.lua")
+local scree = require(P .. "scree.lua")
 local rockerosion = require(P .. "rockerosion.lua")
 local report = require(P .. "report.lua")
 
@@ -72,6 +73,7 @@ M.PIT_DEPTH = 0.5               -- organisation-field units: shallower pits are 
 -- 1 = as designed, clamped to 0 .. max. Order = Studio order; group = the Studio's heading above the slider; needs = the
 -- preset key the slider's effect needs (shapes TYPES[].preset): the Studio hides it on map types without that key.
 -- effects that follow the Rock beds slider (no slider of their own; owner 2026-12-01): key = default switch
+M.OLD_TALUS = false
 M.FOLLOW_STRATA = { joints = 1, bedThickness = 1, cirques = 1, sediment = 1 } -- (cirques follow Glaciers, not Rock beds)
 
 M.TUNE = {
@@ -215,7 +217,9 @@ function M.run(settings, map, hooks)
 		cirques.run(H, Wf, Hf, walls, gl * s.tune.cirques, s.seed, ctx)
 	end
 	ctx.note("Piling up the scree")
-	detail.talus(H, Wf, Hf, walls, s.tune.talus, ctx)
+	-- (rockfall from all steep ground, scree.lua; detail.talus drew cones from the rock-step walls only and piled them
+	--  up to hills where they met - owner 2026-12-01. M.OLD_TALUS = true brings it back)
+	if M.OLD_TALUS then detail.talus(H, Wf, Hf, walls, s.tune.talus, ctx) else scree.run(H, Wf, Hf, s.tune.talus, ctx) end
 	stage("detail")
 	ctx.note("Cutting the river beds")
 	detail.carve(H, Wf, Hf, paths, ctx)
