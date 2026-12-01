@@ -26,6 +26,8 @@ M.U = 2.5      -- U shape within the ice: height share u becomes u^U
 M.FLOOR_ROUGH = 0.5 -- surface detail on trough floors (share of the hill country's)
 M.RELAX = 4    -- smoothing passes of the trough floor and wall position
 M.MIN = 0.6e6 -- m^2: net accumulation area a channel needs to count as a glacier ...
+M.HEAD_BELOW = 0.15 -- cirques: a snow basin ends this share of (top - snow line) below the snow line ...
+M.HEAD_AREA = 0.05e6-- ... a cirque sits where a valley has gathered this much snow area (m^2)
 M.MIN_SHARE = 0.35 -- ... with small = true (cirques on): at most this share of the map's largest net accumulation area,
                    -- so smaller maps get small glaciers too (on maps up to about 10 km no valley reached 0.6 km^2, owner
                    -- 2026-12-01); where the largest is over 1.7 km^2 nothing changes
@@ -124,17 +126,22 @@ function M.carve(H, g, sea, water, channel, order, recv, glacier, ctx, small)
 			end
 		end
 	end
-	-- the glacier heads (with small = true): glacier nodes with no glacier node draining into them - where the cirques
-	-- sit; z the trough floor there, the way the ice leaves, the gross area above the snow line
+	-- the cirques' places (with small = true): the high valley heads; z the ground there, the way the ice leaves, the
+	-- snow area above it
 	local heads
 	if small then
 		heads = {}
-		local isG, hasUp = {}, {}
-		for id = 1, seeds.n do isG[seeds.node[id]] = true end
-		for k in pairs(isG) do if recv[k] > 0 then hasUp[recv[k]] = true end end
-		for k in pairs(isG) do
-			if not hasUp[k] and recv[k] > 0 then
-				local r = recv[k]
+		-- One cirque per high valley head: the first node down each valley that gathers HEAD_AREA of snow area, above
+		-- the floor line (all drainage nodes, not only the channels: the channel net hardly reaches into the high massifs,
+		-- so the heads sat far down the valleys, where the ice had nearly melted - owner 2026-12-01: nothing in the
+		-- massif; one cirque per whole basin at its exit gave only a few). Real cirque floors lie near the snow line.
+		local floorLine = ela - M.HEAD_BELOW * range
+		local isC, hasUp = {}, {}
+		for k = 1, n do if A[k] >= M.HEAD_AREA and H[k] >= floorLine and not sea[k] and not water[k] then isC[k] = true end end
+		for k in pairs(isC) do if recv[k] > 0 then hasUp[recv[k]] = true end end
+		for k in pairs(isC) do
+			local r = recv[k]
+			if not hasUp[k] and r > 0 then
 				local dx, dy = ((r - 1) % w - (k - 1) % w) * cell, (floor((r - 1) / w) - floor((k - 1) / w)) * cell
 				local l = math.sqrt(dx * dx + dy * dy)
 				heads[#heads + 1] = { k = k, x = ((k - 1) % w) * cell, y = floor((k - 1) / w) * cell, dx = dx / l, dy = dy / l,
