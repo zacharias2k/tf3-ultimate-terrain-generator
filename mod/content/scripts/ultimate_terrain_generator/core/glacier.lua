@@ -27,6 +27,8 @@ M.MELT = 5    -- melting below the snow line: cells of area lost per node at sea
 M.FLOOR = 380  -- metres: trough floor half-width for 1 km^2 of net accumulation area (times sqrt)
 M.MAX = 900    -- metres: widest floor half-width
 M.WALL = 1.0   -- trough wall slope at the outer edge of the wall zone (45 degrees)
+M.FLOOR_WIDE = 650 -- (wide) floor half-width for 1 km^2 (v1: FLOOR; too narrow on the finished land, owner 2026-12-01) ...
+M.MAX_WIDE = 1200  -- ... at most
 M.SHOULDER = 1.6 -- (wide) the walls rise up to this x the ice depth above the floor
 M.MIN_WALL = 200 -- metres: narrowest wall zone
 M.DEPTH = 110  -- metres: ice depth above the trough floor for 1 km^2 net accumulation area (times sqrt)
@@ -68,7 +70,7 @@ function M.carve(H, g, sea, water, channel, order, recv, glacier, ctx, small, wi
 		-- (river nodes too: a trough floor lies at the river, else the river cut a gorge into it later)
 		if channel[k] and Q[k] >= M.MIN then
 			local id = seeds.n + 1
-			local half = min(M.MAX, M.FLOOR * sqrt(Q[k] / 1e6)) * min(1, glacier) -- (v2: above 100 % only the snow line sinks; both together doubled the effect)
+			local half = min(wide and M.MAX_WIDE or M.MAX, (wide and M.FLOOR_WIDE or M.FLOOR) * sqrt(Q[k] / 1e6)) * min(1, glacier) -- (v2: above 100 % only the snow line sinks; both together doubled the effect)
 			seeds.n, seeds.node[id], seeds.z[id], seeds.half[id] = id, k, H[k], half
 			seeds.x[id], seeds.y[id] = ((k - 1) % w) * cell, floor((k - 1) / w) * cell
 			seeds.L[id] = max(M.MIN_WALL, 1.5 * half) -- wall zone

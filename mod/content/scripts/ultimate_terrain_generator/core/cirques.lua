@@ -33,6 +33,8 @@ local M = {}
 local floor, sqrt, max, min, abs = math.floor, math.sqrt, math.max, math.min, math.abs
 
 M.CELL = 32         -- metres: drainage grid (and the troughs')
+M.KEEP_DETAIL = 0.25 -- share of the rock detail kept on polished trough floors
+M.POLISH = { 3, 25 } -- metres the trough cut: from the first the rock detail is ground off, fully from the second
 M.TROUGHS = true    -- Glaciers v2: the troughs are ground here, late (landform's early troughs are off)
 M.ELA = nil         -- ice-age snow line: glacier.elaShare(strength), the same as the troughs
 M.HEAD_BELOW = 0.15 -- cirques sit down to this share of (top - snow line) below the snow line
@@ -94,10 +96,19 @@ function M.run(H, Wf, Hf, walls, strength, seed, ctx)
 	local f = floor(C / 4)
 	local w, h = floor((Wf - 1) / f) + 1, floor((Hf - 1) / f) + 1
 	local n = w * h
+	-- the cell's height: the mean of the 4 m nodes around it (a point sample of the rough rock aliased: the troughs and
+	-- the polished floors came out in 32 m squares)
 	local G = {}
+	local hf = floor(f / 2)
 	for j = 0, h - 1 do
-		local row = min(Hf - 1, j * f) * Wf + 1
-		for i = 0, w - 1 do G[j * w + i + 1] = H[row + min(Wf - 1, i * f)] end
+		for i = 0, w - 1 do
+			local sum, cnt = 0, 0
+			for jj = max(0, j * f - hf), min(Hf - 1, j * f + hf) do
+				local row = jj * Wf + 1
+				for ii = max(0, i * f - hf), min(Wf - 1, i * f + hf) do sum = sum + H[row + ii]; cnt = cnt + 1 end
+			end
+			G[j * w + i + 1] = sum / cnt
+		end
 	end
 	local function land(k) return G[k] > 0.5 end
 	local ela = grid.percentile(G, w, h, glacier.elaShare(strength), land)
@@ -154,6 +165,10 @@ function M.run(H, Wf, Hf, walls, strength, seed, ctx)
 		glacier.carve(Hc, { w = w, h = h, cell = C }, sea, water, chan, order, recv, strength, ctx, false, true)
 		local any = false
 		for k = 1, n do tr[k] = min(0, Hc[k] - Fz[k]); if tr[k] < -0.5 then any = true end end
+		local Tc = {}
+		for k = 1, n do Tc[k] = Hc[k] end
+		grid.blur(Tc, w, h, 2, nil, ctx) -- (no 32 m facets on the polished floors)
+		grid.blur(Tc, w, h, 1, nil, ctx)
 		if any then
 			for j = 0, Hf - 1 do
 				local fy = j / f
@@ -168,7 +183,18 @@ function M.run(H, Wf, Hf, walls, strength, seed, ctx)
 					local d = (tr[k] * (1 - tx) + tr[k + 1] * tx) * (1 - ty) + (tr[k + w] * (1 - tx) + tr[k + w + 1] * tx) * ty
 					if d < -0.05 then
 						local q = row + i
-						if H[q] > 0.5 then H[q] = max(min(H[q], M.KEEP), H[q] + d) end
+						if H[q] > 0.5 then
+							-- where the ice cut deep, the rock detail of the old slope (ribs, runnels, pillars) is ground off
+							-- down to the trough surface: added to it, it stood on the new floor as spikes ('stalagmites',
+							-- owner 2026-12-01); where it cut little, the detail stays
+							local T = (Tc[k] * (1 - tx) + Tc[k + 1] * tx) * (1 - ty) + (Tc[k + w] * (1 - tx) + Tc[k + w + 1] * tx) * ty
+							local wpol = min(1, max(0, (-d - M.POLISH[1]) / (M.POLISH[2] - M.POLISH[1])))
+							local z1 = H[q] + d
+							-- (a little of the detail stays: polished rock, not plastic)
+							local Gi = (Fz[k] * (1 - tx) + Fz[k + 1] * tx) * (1 - ty) + (Fz[k + w] * (1 - tx) + Fz[k + w + 1] * tx) * ty
+							local z2 = min(H[q], T + M.KEEP_DETAIL * (H[q] - Gi))
+							H[q] = max(min(H[q], M.KEEP), z1 + wpol * (z2 - z1))
+						end
 					end
 				end
 			end
@@ -225,7 +251,21 @@ function M.run(H, Wf, Hf, walls, strength, seed, ctx)
 	local rc = max(1, floor(M.R_MIN / C / 2 + 0.5))
 	grid.blur(B, w, h, rc, nil, ctx)
 	grid.blur(B, w, h, rc, nil, ctx)
-	local function convex(x, y, z) -- > 0 where the land is higher than around (bilinear on the drainage grid)
+	-- the node's own height for that test is smoothed too (over SMOOTH_Z): the raw 4 m height includes the ribs and
+	-- pillars of the rock detail, which counted as ridges and were left standing between carved gullies - spikes
+	-- ('stalagmites', owner 2026-12-01)
+	local Sz = {}
+	for k = 1, n do Sz[k] = G[k] end
+	grid.blur(Sz, w, h, 1, nil, ctx)
+	local function smoothZ(x, y)
+		local fx, fy = max(0, min(w - 1.001, x / C)), max(0, min(h - 1.001, y / C))
+		local ix, iy = floor(fx), floor(fy)
+		local tx, ty = fx - ix, fy - iy
+		local k = iy * w + ix + 1
+		return (Sz[k] * (1 - tx) + Sz[k + 1] * tx) * (1 - ty) + (Sz[k + w] * (1 - tx) + Sz[k + w + 1] * tx) * ty
+	end
+	local function convex(x, y) -- > 0 where the land is higher than around (bilinear on the drainage grid)
+		local z = smoothZ(x, y)
 		local fx, fy = max(0, min(w - 1.001, x / C)), max(0, min(h - 1.001, y / C))
 		local ix, iy = floor(fx), floor(fy)
 		local tx, ty = fx - ix, fy - iy
@@ -257,7 +297,7 @@ function M.run(H, Wf, Hf, walls, strength, seed, ctx)
 						local a2 = along > 0 and along / 1.5 or along
 						local sw = along > 0 and side * (1 + 0.5 * along) or side
 						local d = sqrt(a2 * a2 + sw * sw) * (1 + M.WOBBLE * wob(x / 150, y / 150))
-						if d < 1 and convex(x, y, z) < M.RIDGE * r then
+						if d < 1 and convex(x, y) < M.RIDGE * r then
 							local fl = 1 - d * d * d
 							local floorZ = c.z - M.FLOOR * max(0, along) * r + M.DISH * r * d * d
 							local hr = (z - floorZ) / r
@@ -276,7 +316,7 @@ function M.run(H, Wf, Hf, walls, strength, seed, ctx)
 		for _, c in ipairs(cs) do -- the back wall eats back, but not past the ridge
 			local nx, ny = c.x - c.dx * M.RETREAT * c.R, c.y - c.dy * M.RETREAT * c.R
 			local i, j = max(0, min(Wf - 1, floor(nx / 4 + 0.5))), max(0, min(Hf - 1, floor(ny / 4 + 0.5)))
-			if convex(nx, ny, H[j * Wf + i + 1]) < M.RIDGE * c.R then c.x, c.y = nx, ny end
+			if convex(nx, ny) < M.RIDGE * c.R then c.x, c.y = nx, ny end
 		end
 		if ctx and ctx.tick then ctx.tick() end
 	end
