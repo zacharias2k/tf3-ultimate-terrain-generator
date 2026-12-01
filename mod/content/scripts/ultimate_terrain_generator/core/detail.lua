@@ -260,7 +260,9 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 	--[[ Bed thickness variation: the pile of beds is mapped to heights by g(s) = s + sum A_k * L_k / 2pi * sin(2pi s / L_k
 	  + phase_k), with A_k changing sideways (|A_1| + |A_2| < 1, so g rises everywhere: beds never cross). Where g' is
 	  small a bed is thin, down to a tenth of its thickness (wedging out); where it is large, thick. 0 %: g(s) = s. ]]
-	local BV = strata and min(2, (settings.tune and settings.tune.bedThickness) or 1) or 0
+	local tn = settings.tune or {}
+	-- follows Rock beds (no slider of its own; owner 2026-12-01): Rock beds 100 % gives 2, the look tested; capped at 2
+	local BV = strata and min(2, 2 * (tn.bedThickness or 1) * (tn.strata or 1)) or 0
 	local vcache = {}
 	local vn = BV > 0 and noise.perlin(noise.derive(seed, "strata thickness"))
 	local VPH = { 0, 0 }
