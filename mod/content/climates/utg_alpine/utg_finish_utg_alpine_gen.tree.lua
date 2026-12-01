@@ -809,9 +809,140 @@ return {
 		{
 			color = { 0.01, 0.1, 0.2, 0.6, },
 			inputs = {
+				in1 = {
+					key = "out",
+					nodeName = "gradient_map0",
+				},
+			},
+			layerType = "map_clamp_map",
+			name = "utg rocks gentle",
+			params = {
+				clamp = true,
+				from_x = 0.1,
+				from_y = 0.25,
+				to_x = 0,
+				to_y = 1,
+			},
+			position = { 0.0, -0.13, },
+		},
+		{
+			color = { 0.01, 0.1, 0.2, 0.6, },
+			inputs = {
+				in1 = {
+					key = "out",
+					nodeName = "gradient_map0",
+				},
+			},
+			layerType = "map_clamp_map",
+			name = "utg rocks not steep",
+			params = {
+				clamp = true,
+				from_x = 0.6,
+				from_y = 1.0,
+				to_x = 1,
+				to_y = 0,
+			},
+			position = { 0.0, -0.13, },
+		},
+		{
+			color = { 0.01, 0.1, 0.2, 0.6, },
+			inputs = {
+				in1 = {
+					key = "out",
+					nodeName = "Heightmap Input #1",
+				},
+			},
+			layerType = "map_clamp_map",
+			name = "utg rocks high",
+			params = {
+				clamp = true,
+				from_x = 250,
+				from_y = 330,
+				to_x = 0,
+				to_y = 1,
+			},
+			position = { 0.0, -0.13, },
+		},
+		{
+			color = { 0.01, 0.1, 0.2, 0.6, },
+			inputs = {
+				in1 = {
+					key = "out",
+					nodeName = "utg rocks gentle",
+				},
+				in2 = {
+					key = "out",
+					nodeName = "utg rocks not steep",
+				},
+			},
+			layerType = "mul_map",
+			name = "utg rocks slope",
+			params = {
+			},
+			position = { 0.0, -0.13, },
+		},
+		{
+			color = { 0.01, 0.1, 0.2, 0.6, },
+			inputs = {
+				in1 = {
+					key = "out",
+					nodeName = "utg rocks slope",
+				},
+				in2 = {
+					key = "out",
+					nodeName = "utg rocks high",
+				},
+			},
+			layerType = "mul_map",
+			name = "utg rocks where",
+			params = {
+			},
+			position = { 0.0, -0.13, },
+		},
+		{
+			color = { 0.01, 0.1, 0.2, 0.6, },
+			inputs = {
+				in1 = {
+					key = "out",
+					nodeName = "utg rocks where",
+				},
+			},
+			layerType = "map_clamp_map",
+			name = "utg rocks probability",
+			params = {
+				clamp = true,
+				from_x = 0,
+				from_y = 1,
+				to_x = 0,
+				to_y = 0.08,
+			},
+			position = { 0.0, -0.13, },
+		},
+		{
+			color = { 0.01, 0.1, 0.2, 0.6, },
+			inputs = {
+				probability = {
+					key = "out",
+					nodeName = "utg rocks probability",
+				},
+				seed = {
+					key = "seed",
+					nodeName = "data_gen #0",
+				},
+			},
+			layerType = "mapped_white_noise_map",
+			name = "utg rocks",
+			params = {
+				type = "GLOBAL",
+			},
+			position = { 0.0, -0.13, },
+		},
+		{
+			color = { 0.01, 0.1, 0.2, 0.6, },
+			inputs = {
 				assets = {
 					key = "out",
-					nodeName = "New Constant map #275",
+					nodeName = "utg rocks",
 				},
 				forest = {
 					key = "out",
