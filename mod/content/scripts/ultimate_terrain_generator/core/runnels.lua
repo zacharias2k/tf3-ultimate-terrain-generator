@@ -9,12 +9,14 @@ HOW
   times a slope ramp from the 4 m heights themselves), a random lattice (SPACING metres, a PERIOD x PERIOD tile) is
   averaged along the local fall line over +-REACH metres (line integral convolution): streaks that follow the slope.
   A second, coarser set of streaks (the same lattice read COARSE times larger) adds a few wide couloirs, and broad
-  patches (PATCH_WL) flute some walls deeply and others hardly, so the runnels are not evenly spaced.
+  patches (PATCH_WL) flute some walls deeply and others hardly, so the runnels are not evenly spaced. Each wall gets
+  its own character from how it faces the rock beds (geology phi): falling with the beds it is a smooth slab, across
+  them it shows steps and deeper runnels.
   The streaks are shaped into straight-sided V runnels with broad flat-topped ribs, roughened by an unaveraged finer lattice, and cut DEPTH metres (times the slider, harder rock deeper)
   into the wall. The mean is about zero, so the wall keeps its height; nothing runs after it that smooths.
   In the runnel floors, small steps (STEP_H) break the fall: chockstones and drops.
 USE (pipeline, after rockerosion.run, before detail.talus)
-  runnels.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win)   -- strength 0: returns at once, heights untouched
+  runnels.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win, phi)   -- strength 0: returns at once, heights untouched
 ]]
 local grid = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/grid.lua"
 local noise = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/noise.lua"
@@ -38,10 +40,12 @@ M.STEP_RUN = 14     -- ... otherwise the slope x this many metres (a tread 7 - 2
 M.STEP_MAX = 16     -- ... but at most this high (steeper walls get shorter treads)
 M.STEP_K = 0.85     -- ... lowered by this share of a step (treads keep 15 % of the slope)
 M.STEP_W = 0.9      -- the runnel floor, its sides and most of the ribs: |streak value| below this
-M.PATCH_WL = 300    -- metres: wavelength of the broad patches where the walls are fluted strongly or hardly at all
+M.DIP0 = 0.02       -- beds' gradient (m/m) from which the walls' facing counts ...
+M.DIP1 = 0.12       -- ... fully (flat-lying beds in the foreland: only the noise)
+M.PATCH_WL = 450    -- metres: wavelength of the broad patches (about one wall) where the walls are fluted strongly or hardly
 
 
-function M.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win)
+function M.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win, phi)
 	if not strength or strength <= 0 or not mask then return end
 	local wc, hc, cellC = g.w, g.h, g.cell
 	local function coarse(arr, x, y)
@@ -77,6 +81,7 @@ function M.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win)
 	local D = M.DEPTH * strength
 	local CS, CW = M.COARSE, M.COARSE_W
 	local patch = noise.perlin(noise.derive(seed, "runnels patches"))
+	local patch2 = noise.perlin(noise.derive(seed, "runnels steps"))
 	local s0, s1, gain = M.SLOPE0, M.SLOPE1, M.GAIN
 	-- the changes go to a separate table first: every node reads the unchanged heights
 	local dH = {}
@@ -107,8 +112,25 @@ function M.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win)
 							c = c + WT[t] * lat((x + t * dx * CS) / CS + 977, (y + t * dy * CS) / CS + 311)
 						end
 						v = max(-1, min(1, (v + CW * c) * gain / (1 + CW) * 2.2))
-						-- some walls deeply fluted, others less (0.5 .. 1.4)
-						local pa = 0.95 + 0.45 * max(-1, min(1, patch(x / M.PATCH_WL, y / M.PATCH_WL) * 2))
+						-- each wall its own character (owner 2026-12-01: "everywhere too even"): how the wall faces the rock
+						-- beds (geology phi: the beds rise along its gradient) - a wall falling with the beds is a smooth
+						-- slab (shallow runnels, few steps), one cutting across them shows the bed edges as steps and
+						-- deeper runnels - times a broad noise per wall for runnels and for steps separately
+						local across = 0
+						if phi then
+							local px1, px0 = coarse(phi, x + cellC, y), coarse(phi, max(0, x - cellC), y)
+							local py1, py0 = coarse(phi, x, y + cellC), coarse(phi, x, max(0, y - cellC))
+							local qx, qy = (px1 - px0) / (2 * cellC), (py1 - py0) / (2 * cellC)
+							local q = sqrt(qx * qx + qy * qy)
+							if q > 1e-6 then
+								-- +1: the wall rises with the beds (slab), -1: against them (steps)
+								across = (gx * qx + gy * qy) / (s * q) * smoothstep(M.DIP0, M.DIP1, q)
+							end
+						end
+						local n1 = max(-1, min(1, patch(x / M.PATCH_WL, y / M.PATCH_WL) * 2))
+						local n2 = max(-1, min(1, patch2(x / M.PATCH_WL, y / M.PATCH_WL) * 2))
+						local pa = max(0.15, (0.95 + 0.45 * n1) * (1 - 0.45 * across))  -- runnels: about 0.15 .. 2
+						local ps = max(0, min(1.6, (0.8 + 0.6 * n2) * (1 - 0.8 * across)))   -- steps: 0 .. 1.6
 						-- straight-sided V runnels where the streaks cross zero, broad flat-topped ribs between (no narrow
 						-- crest anywhere: sharp ribs looked like veins, a rounded profile like a cartoon; owner 2026-12-01)
 						local shape = min(1, 2.5 * abs(v)) * 1.6 - 1.35
@@ -122,13 +144,13 @@ function M.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win)
 						-- sawtooth leaves treads at (1 - STEP_K) of the slope and a drop at each tooth: never flat,
 						-- never a hollow.
 						local gm = max(0, 1 - abs(v) / M.STEP_W)
-						if gm > 0 then
+						if gm > 0 and ps > 0 then
 							-- step height follows the slope, so a tread is always about STEP_RUN metres long: fixed heights
 							-- fell within a single 4 m node on steep walls and did not show (owner 2026-12-01)
 							local sh = min(M.STEP_MAX, max(M.STEP_H, s * M.STEP_RUN)) * (1 + 0.5 * lat(x / 3 + 1709, y / 3 + 2903))
 							local z = H[k] + sh * lat(x / 8 + 5303, y / 8 + 6151) -- (shift changes slowly: a fast one made hollows)
 							local saw = z / sh - floor(z / sh)
-							d = d - M.STEP_K * sh * saw * gm * min(1, 2 * amp) -- (capped: deeper would leave a hollow)
+							d = d - M.STEP_K * sh * saw * gm * min(1, 2 * amp * ps) -- (capped: deeper would leave a hollow)
 						end
 						dH[k] = d
 					end
