@@ -80,8 +80,10 @@ function M.run(H, Wf, Hf, strength, ctx, scree)
 		for i = 0, Wf - 1 do
 			local k = j * Wf + i + 1
 			local a = lab[k]
-			for _, nk in ipairs({ i < Wf - 1 and k + 1 or 0, k + Wf, i < Wf - 1 and k + Wf + 1 or 0, i > 0 and k + Wf - 1 or 0 }) do
-				local b = nk > 0 and lab[nk]
+			for q = 1, 4 do -- east, north, north-east, north-west
+				local nk = q == 2 and k + Wf or q == 1 and (i < Wf - 1 and k + 1) or q == 3 and (i < Wf - 1 and k + Wf + 1)
+					or (i > 0 and k + Wf - 1)
+				local b = nk and lab[nk]
 				if b and b ~= a then
 					local key = a < b and a * N1 + b or b * N1 + a
 					local hp, s = H[k], k
