@@ -15,7 +15,7 @@ HOW (basic version, coarse on purpose: 45 m joints only roughened the wall faces
   cut widens upwards like a funnel (v2's equal, straight-sided slots looked milled; owner 2026-12-01).
   A cut needs a wall on its way down along the joint (a step of 30 m at 42 - 54 degrees): on an even slope it would
   only cut a long scar.
-  Runs before the rock erosion, so water, rockfall and scree work on the cuts.
+  Runs before the rock erosion, so water, rockfall and scree work on the cuts. Computed on an 8 m grid.
 USE (pipeline, before rockerosion.run)
   joints.run(H, Wf, Hf, mask, g, strength, seed, ctx)   -- strength 0: returns at once, heights untouched
 ]]
@@ -101,16 +101,18 @@ function M.run(H, Wf, Hf, mask, g, strength, seed, ctx)
 		local k = iy * Wf + ix + 1
 		return (H[k] * (1 - tx) + H[k + 1] * tx) * (1 - ty) + (H[k + Wf] * (1 - tx) + H[k + Wf + 1] * tx) * ty
 	end
-	local dH = {}
-	local rows = Hf - 4
-	for j = 2, Hf - 3 do
-		local y = j * 4
-		local row = j * Wf + 1
-		for i = 2, Wf - 3 do
-			local x = i * 4
+	-- (the cuts are 10 - 75 m across: computed on every second node, an 8 m grid, and spread to the 4 m nodes
+	--  bilinearly)
+	local w8, h8 = floor((Wf - 1) / 2) + 1, floor((Hf - 1) / 2) + 1
+	local C8 = {}
+	local rows = h8 - 2
+	for j8 = 1, h8 - 2 do
+		local y = j8 * 8
+		for i8 = 1, w8 - 2 do
+			local x = i8 * 8
 			local m = coarse(mask, x, y)
 			if m > 0.3 then
-				local k = row + i
+				local k = 2 * j8 * Wf + 2 * i8 + 1
 				local cut = 0
 				for n = 1, 2 do
 					local st = sets[n]
@@ -145,12 +147,26 @@ function M.run(H, Wf, Hf, mask, g, strength, seed, ctx)
 						end
 					end
 				end
-				if cut > 0 then dH[k] = -cut * smoothstep(0.3, 0.8, m) end
+				if cut > 0 then C8[j8 * w8 + i8 + 1] = cut * smoothstep(0.3, 0.8, m) end
 			end
 		end
-		if ctx and ctx.progress and (j - 2) % 256 == 0 then ctx.progress((j - 2) / rows) end
+		if ctx and ctx.progress and (j8 - 1) % 128 == 0 then ctx.progress((j8 - 1) / rows) end
 	end
-	for k, d in pairs(dH) do H[k] = H[k] + d end
+	for j = 0, Hf - 1 do
+		local jy = min(h8 - 2, floor(j / 2))
+		local ty = j / 2 - jy
+		for i = 0, Wf - 1 do
+			local ix = min(w8 - 2, floor(i / 2))
+			local kc = jy * w8 + ix + 1
+			if C8[kc] or C8[kc + 1] or C8[kc + w8] or C8[kc + w8 + 1] then
+				local tx = i / 2 - ix
+				local c = ((C8[kc] or 0) * (1 - tx) + (C8[kc + 1] or 0) * tx) * (1 - ty)
+					+ ((C8[kc + w8] or 0) * (1 - tx) + (C8[kc + w8 + 1] or 0) * tx) * ty
+				local k = j * Wf + i + 1
+				H[k] = H[k] - c
+			end
+		end
+	end
 end
 
 return M
