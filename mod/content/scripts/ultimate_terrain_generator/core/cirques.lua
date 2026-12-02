@@ -7,8 +7,7 @@ WHY
 HOW
   1. Drainage on a CELL grid (block means of the 4 m heights): pits filled (priority flood), each cell drains to its
      lowest neighbour; the snow area above the ice-age snow line (glacier.elaShare) gathers down the drainage.
-  2. Troughs: glacier.carve on that grid; the cut applied to the 4 m heights, the rock detail ground off where it
-     cut deep (toward the blurred trough surface, KEEP_DETAIL of it left).
+  2. Troughs: glacier.carve on that grid; the cut applied to the 4 m heights (ground smooth in 4).
   3. Cirques at high valley heads and where high valleys join (not inside troughs), sized by the snow area of their
      valley: a horseshoe, round behind and open downhill, carved in GROW_PASSES growing passes, the back wall eating
      back up the slope; ridges (convex at the cirque's scale) stay. Below each, a fading outflow trough.
@@ -124,9 +123,6 @@ function M.run(H, Wf, Hf, strength, seed, ctx)
 	local any = false
 	for k = 1, n do tr[k] = min(0, Hc[k] - Fz[k]); if tr[k] < -0.5 then any = true end end
 	if any then
-		grid.blur(Hc, w, h, 2, nil, ctx) -- Hc: the trough surface the detail is ground toward
-		grid.blur(Hc, w, h, 2, nil, ctx)
-		grid.blur(Hc, w, h, 1, nil, ctx)
 		for j = 0, Hf - 1 do
 			local fy = j / f
 			local jy = min(h - 2, floor(fy))
@@ -141,12 +137,8 @@ function M.run(H, Wf, Hf, strength, seed, ctx)
 				local d = (tr[k] < -0.05 or tr[k + 1] < -0.05 or tr[k + w] < -0.05 or tr[k + w + 1] < -0.05)
 					and bilerp(tr, w, k, tx, ty) or 0
 				if d < -0.05 and H[q] > 0.5 then
-					local T = bilerp(Hc, w, k, tx, ty)
-					local wpol = min(1, max(0, (-d - M.POLISH[1]) / (M.POLISH[2] - M.POLISH[1])))
-					local z1 = H[q] + d
-					local z2 = min(H[q], T + M.KEEP_DETAIL * (z1 - T))
 					if not H0[q] then H0[q] = H[q] end
-					H[q] = max(min(H[q], M.KEEP), z1 + wpol * (z2 - z1))
+					H[q] = max(min(H[q], M.KEEP), H[q] + d)
 				end
 			end
 		end
