@@ -307,8 +307,9 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 	local GMAX = 0.47 * (VL1 + VL2) / TWO_PI + 1 -- g(z) - z never exceeds this
 	local function gvInv(u, a1, a2) -- height -> pile metres. Bisection: g rises everywhere, |g(z) - z| < GMAX. (Newton
 		-- from z = u overshot where g' is small, found the wrong bed, and its pair pushed the ground 70 m: trenches)
+		-- 6 steps: to about 1.5 m, enough to find the bed (at least 15 m); the bed is then checked exactly below
 		local lo, hi = u - GMAX, u + GMAX
-		for _ = 1, 16 do
+		for _ = 1, 6 do
 			local mid = 0.5 * (lo + hi)
 			if gv(mid, a1, a2) < u then lo = mid else hi = mid end
 		end
@@ -466,6 +467,10 @@ function M.upsample(hc, g, Wf, Hf, kind, settings, preset, seed, ctx, rough, ste
 					if zs > SF and zs < Z0 - 1 then
 						local b = beds[bedAt[floor(zs - SF)]]
 						if b.z1 <= zs and beds[b.id + 1] then b = beds[b.id + 1] end
+						if vA then -- (the bed whose boundaries, as the variation puts them, hold u)
+							while b.z0 > SF and beds[b.id - 1] and gv(b.z0, a1, a2) > u do b = beds[b.id - 1] end
+							while beds[b.id + 1] and gv(b.z1, a1, a2) <= u do b = beds[b.id + 1] end
+						end
 						-- the pair: a hard bed and the bed below it (the wall stands on the softer bed's band)
 						local hb, lb
 						if b.hard > 0 then hb, lb = b, beds[b.id - 1] else hb, lb = beds[b.id + 1], b end
