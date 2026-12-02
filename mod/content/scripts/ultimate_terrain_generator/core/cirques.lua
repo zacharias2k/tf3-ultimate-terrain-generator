@@ -137,8 +137,9 @@ function M.run(H, Wf, Hf, strength, seed, ctx)
 				local ix = min(w - 2, floor(fx))
 				local tx = fx - ix
 				local k = jy * w + ix + 1
-				local d = bilerp(tr, w, k, tx, ty)
 				local q = row + i
+				local d = (tr[k] < -0.05 or tr[k + 1] < -0.05 or tr[k + w] < -0.05 or tr[k + w + 1] < -0.05)
+					and bilerp(tr, w, k, tx, ty) or 0
 				if d < -0.05 and H[q] > 0.5 then
 					local T = bilerp(Hc, w, k, tx, ty)
 					local wpol = min(1, max(0, (-d - M.POLISH[1]) / (M.POLISH[2] - M.POLISH[1])))
@@ -224,13 +225,18 @@ function M.run(H, Wf, Hf, strength, seed, ctx)
 							local side = (-px * c.dy + py * c.dx) / r
 							local a2 = along > 0 and along / 1.5 or along
 							local sw = along > 0 and side * (1 + 0.5 * along) or side
-							local d = sqrt(a2 * a2 + sw * sw) * (1 + M.WOBBLE * wob(x / 150, y / 150))
-							local ci, cj = max(0, min(w - 1, floor(x / C + 0.5))), max(0, min(h - 1, floor(y / C + 0.5)))
-							if d < 1 and tr[cj * w + ci + 1] > -M.TROUGH_SKIP and convex(x, y) < M.RIDGE * r then
+							local d = sqrt(a2 * a2 + sw * sw)
+							if d * (1 - M.WOBBLE) < 1 then d = d * (1 + M.WOBBLE * wob(x / 150, y / 150)) end -- (|wob| <= 1)
+							-- (not inside troughs: fading out from half to 1.5 x TROUGH_SKIP of trough cut, bilinear - a
+							--  nearest-cell test cut 32 m stairs into the cirque floors, owner 2026-12-02)
+							local fx, fy = min(w - 1.001, x / C), min(h - 1.001, y / C)
+							local ix, iy = floor(fx), floor(fy)
+							local gate = min(1, max(0, 1.5 + bilerp(tr, w, iy * w + ix + 1, fx - ix, fy - iy) / M.TROUGH_SKIP))
+							if d < 1 and gate > 0 and convex(x, y) < M.RIDGE * r then
 								local floorZ = c.z - M.FLOOR * max(0, along) * r + M.DISH * r * d * d
 								local hr = (z - floorZ) / r
 								local gup = hr <= 0 and 0 or max(0, 1 - hr / M.UP)
-								local dz = min(M.STEP * strength * (1 - d * d * d) * (0.3 + 0.7 * gup), max(0, z - floorZ))
+								local dz = min(M.STEP * strength * (1 - d * d * d) * (0.3 + 0.7 * gup) * gate, max(0, z - floorZ))
 								if dz > (dH[k] or 0) then dH[k] = dz end
 							end
 						end
@@ -279,19 +285,32 @@ function M.run(H, Wf, Hf, strength, seed, ctx)
 
 	-- 4. grinding toward a blurred surface (the blur keeps the mean: same depth)
 	if next(H0) then
+		-- (blurred only over the lowered nodes' box plus the blur's reach: the same values, less work)
+		local i0, i1, j0, j1 = Wf, -1, Hf, -1
+		for k in pairs(H0) do
+			local i, j = (k - 1) % Wf, floor((k - 1) / Wf)
+			i0, i1, j0, j1 = min(i0, i), max(i1, i), min(j0, j), max(j1, j)
+		end
+		local m = 2 * M.GRIND_R + 1
+		i0, i1, j0, j1 = max(0, i0 - m), min(Wf - 1, i1 + m), max(0, j0 - m), min(Hf - 1, j1 + m)
+		local bw, bh = i1 - i0 + 1, j1 - j0 + 1
 		local S = {}
-		for k = 1, Wf * Hf do S[k] = H[k] end
-		grid.blur(S, Wf, Hf, M.GRIND_R, nil, ctx)
-		grid.blur(S, Wf, Hf, M.GRIND_R, nil, ctx)
+		for j = 0, bh - 1 do
+			local src, dst = (j0 + j) * Wf + i0, j * bw
+			for i = 1, bw do S[dst + i] = H[src + i] end
+		end
+		grid.boxBlur(S, bw, bh, M.GRIND_R, nil, ctx)
+		grid.boxBlur(S, bw, bh, M.GRIND_R, nil, ctx)
 		local p0, p1, s0, s1 = M.POLISH[1], M.POLISH[2], M.GRIND_SLOPE[1], M.GRIND_SLOPE[2]
 		for k, z0 in pairs(H0) do
 			local i, j = (k - 1) % Wf, floor((k - 1) / Wf)
 			if i > 0 and j > 0 and i < Wf - 1 and j < Hf - 1 then
 				local wl = min(1, max(0, (z0 - H[k] - p0) / (p1 - p0)))
-				local gx, gy = (S[k + 1] - S[k - 1]) / 8, (S[k + Wf] - S[k - Wf]) / 8
+				local q = (j - j0) * bw + (i - i0) + 1
+				local gx, gy = (S[q + 1] - S[q - 1]) / 8, (S[q + bw] - S[q - bw]) / 8
 				local ws = min(1, max(0, (s1 - sqrt(gx * gx + gy * gy)) / (s1 - s0)))
 				local wt = wl * ws * (1 - M.KEEP_DETAIL)
-				if wt > 0 and H[k] > 0.5 then H[k] = max(min(H[k], M.KEEP), min(z0, H[k] + wt * (S[k] - H[k]))) end
+				if wt > 0 and H[k] > 0.5 then H[k] = max(min(H[k], M.KEEP), min(z0, H[k] + wt * (S[q] - H[k]))) end
 			end
 		end
 	end

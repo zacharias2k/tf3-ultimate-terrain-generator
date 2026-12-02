@@ -14,6 +14,7 @@ WHAT IS HERE
   M.new(n, value)                       array of n copies of value
   M.smoothstep(a, b, x)                 0 below a, 1 above b, smooth (3t^2 - 2t^3) between
   M.blur(a, w, h, radius, keep, ctx)    separable box blur in place; keep(k) -> true leaves node k unchanged
+  M.boxBlur(...)                        the same with running sums (fast for large radii; rounds differently)
   M.percentile(a, w, h, p, include)     p-quantile (0..1) of the nodes where include(k) is true
   M.sample(a, w, h, cell, x, y)         bilinear value at local position (x, y) metres, clamped to the grid
   M.bilerp(a, w, k, tx, ty)             bilinear between node k and its east, north and north-east neighbours
@@ -68,6 +69,41 @@ function M.blur(a, w, h, r, keep, ctx)
 				end
 				a[k] = s / c
 			end
+		end
+		if ctx then ctx.tick() end
+	end
+end
+
+-- The same with running sums (a node's window is the last one, one node in, one out): r costs nothing, but the
+-- sums round differently, so not for steps whose maps must stay as they were.
+function M.boxBlur(a, w, h, r, keep, ctx)
+	local tmp = {}
+	for j = 0, h - 1 do
+		local row = j * w
+		local s, c = 0, 0
+		for d = 0, min(w - 1, r) do s = s + a[row + d + 1]; c = c + 1 end
+		for i = 0, w - 1 do
+			tmp[row + i + 1] = s / c
+			if i + r + 1 <= w - 1 then s = s + a[row + i + r + 2]; c = c + 1 end
+			if i - r >= 0 then s = s - a[row + i - r + 1]; c = c - 1 end
+		end
+		if ctx then ctx.tick() end
+	end
+	local s, c = {}, {}
+	for i = 0, w - 1 do s[i] = 0; c[i] = 0 end
+	for d = 0, min(h - 1, r) do
+		for i = 0, w - 1 do s[i] = s[i] + tmp[d * w + i + 1]; c[i] = c[i] + 1 end
+	end
+	for j = 0, h - 1 do
+		local row = j * w
+		for i = 0, w - 1 do
+			local k = row + i + 1
+			if not (keep and keep(k)) then a[k] = s[i] / c[i] end
+		end
+		local jin, jout = j + r + 1, j - r
+		for i = 0, w - 1 do
+			if jin <= h - 1 then s[i] = s[i] + tmp[jin * w + i + 1]; c[i] = c[i] + 1 end
+			if jout >= 0 then s[i] = s[i] - tmp[jout * w + i + 1]; c[i] = c[i] - 1 end
 		end
 		if ctx then ctx.tick() end
 	end
