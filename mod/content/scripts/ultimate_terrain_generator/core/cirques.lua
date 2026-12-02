@@ -43,6 +43,7 @@ M.START = 0.6       -- first pass at this x the radius, growing to the full radi
 M.GROW_PASSES = 4   -- ... this many passes, the centre moving up the slope by ...
 M.RETREAT = 0.15    -- ... this x the radius each pass
 M.WOBBLE = 0.3      -- the edge wanders by this share (rounded, not round)
+M.CARVE = 16        -- metres: grid the cirques are carved on
 M.STEP = 22         -- metres carved per pass at the floor (x strength), less and less up the back wall
 M.UP = 0.45         -- the carving fades out this many radii of height above the floor
 M.FLOOR = 0.12      -- the floor falls to the opening at this slope ...
@@ -197,19 +198,36 @@ function M.run(H, Wf, Hf, strength, seed, ctx)
 			return bilerp(Sz, w, k, fx - ix, fy - iy) - bilerp(B, w, k, fx - ix, fy - iy)
 		end
 		local wob = noise.perlin(noise.derive(seed, "cirques"))
+		-- (carved on a CARVE m grid - a cirque is hundreds of metres, smooth - and added to the 4 m heights bilinearly;
+		--  each grid node's height the mean of the 4 m nodes around it)
+		local fc = floor(M.CARVE / 4)
+		local wc, hc = floor((Wf - 1) / fc) + 1, floor((Hf - 1) / fc) + 1
+		local hfc = floor(fc / 2)
 		for pass = 1, M.GROW_PASSES do
-			local dH = {}
+			local D, FZ, Zm = {}, {}, {}
+			local bi0, bi1, bj0, bj1 = wc, -1, hc, -1
 			for _, c in ipairs(cs) do
 				local r = c.R * (M.START + (1 - M.START) * (pass - 1) / max(1, M.GROW_PASSES - 1))
 				local Rb = r * (1 + M.WOBBLE) * 1.6
-				local i0, i1 = max(0, floor((c.x - Rb) / 4)), min(Wf - 1, floor((c.x + Rb) / 4) + 1)
-				local j0, j1 = max(0, floor((c.y - Rb) / 4)), min(Hf - 1, floor((c.y + Rb) / 4) + 1)
+				local i0, i1 = max(0, floor((c.x - Rb) / M.CARVE)), min(wc - 1, floor((c.x + Rb) / M.CARVE) + 1)
+				local j0, j1 = max(0, floor((c.y - Rb) / M.CARVE)), min(hc - 1, floor((c.y + Rb) / M.CARVE) + 1)
+				bi0, bi1, bj0, bj1 = min(bi0, i0), max(bi1, i1), min(bj0, j0), max(bj1, j1)
 				for j = j0, j1 do
-					local y = j * 4
+					local y = j * M.CARVE
 					for i = i0, i1 do
-						local x = i * 4
-						local k = j * Wf + i + 1
-						local z = H[k]
+						local x = i * M.CARVE
+						local kc = j * wc + i + 1
+						local z = Zm[kc]
+						if not z then
+							local sum, cnt = 0, 0
+							for jj = max(0, j * fc - hfc), min(Hf - 1, j * fc + hfc) do
+								for ii = max(0, i * fc - hfc), min(Wf - 1, i * fc + hfc) do
+									sum = sum + H[jj * Wf + ii + 1]; cnt = cnt + 1
+								end
+							end
+							z = sum / cnt
+							Zm[kc] = z
+						end
 						if z > 0.5 then
 							-- horseshoe: round behind, stretched and widening downhill
 							local px, py = x - c.x, y - c.y
@@ -219,8 +237,7 @@ function M.run(H, Wf, Hf, strength, seed, ctx)
 							local sw = along > 0 and side * (1 + 0.5 * along) or side
 							local d = sqrt(a2 * a2 + sw * sw)
 							if d * (1 - M.WOBBLE) < 1 then d = d * (1 + M.WOBBLE * wob(x / 150, y / 150)) end -- (|wob| <= 1)
-							-- (not inside troughs: fading out from half to 1.5 x TROUGH_SKIP of trough cut, bilinear - a
-							--  nearest-cell test cut 32 m stairs into the cirque floors, owner 2026-12-02)
+							-- (not inside troughs: fading out from half to 1.5 x TROUGH_SKIP of trough cut)
 							local fx, fy = min(w - 1.001, x / C), min(h - 1.001, y / C)
 							local ix, iy = floor(fx), floor(fy)
 							local gate = min(1, max(0, 1.5 + bilerp(tr, w, iy * w + ix + 1, fx - ix, fy - iy) / M.TROUGH_SKIP))
@@ -228,16 +245,35 @@ function M.run(H, Wf, Hf, strength, seed, ctx)
 								local floorZ = c.z - M.FLOOR * max(0, along) * r + M.DISH * r * d * d
 								local hr = (z - floorZ) / r
 								local gup = hr <= 0 and 0 or max(0, 1 - hr / M.UP)
-								local dz = min(M.STEP * strength * (1 - d * d * d) * (0.3 + 0.7 * gup) * gate, max(0, z - floorZ))
-								if dz > (dH[k] or 0) then dH[k] = dz end
+								local dz = M.STEP * strength * (1 - d * d * d) * (0.3 + 0.7 * gup) * gate
+								if dz > (D[kc] or 0) then D[kc], FZ[kc] = dz, floorZ end
 							end
 						end
 					end
 				end
 			end
-			for k, d in pairs(dH) do
-				if not H0[k] then H0[k] = H[k] end
-				H[k] = max(min(H[k], M.KEEP), H[k] - d)
+			-- onto the 4 m nodes: the carving bilinear, never below the cirque's floor
+			for j = max(0, bj0 * fc), min(Hf - 1, (bj1 + 1) * fc) do
+				local fy = j / fc
+				local jy = min(hc - 2, floor(fy))
+				local ty = fy - jy
+				for i = max(0, bi0 * fc), min(Wf - 1, (bi1 + 1) * fc) do
+					local fx = i / fc
+					local ix = min(wc - 2, floor(fx))
+					local kc = jy * wc + ix + 1
+					if D[kc] or D[kc + 1] or D[kc + wc] or D[kc + wc + 1] then
+						local tx = fx - ix
+						local dz = (((D[kc] or 0) * (1 - tx) + (D[kc + 1] or 0) * tx) * (1 - ty)
+							+ ((D[kc + wc] or 0) * (1 - tx) + (D[kc + wc + 1] or 0) * tx) * ty)
+						local fz = max(FZ[kc] or -1e9, FZ[kc + 1] or -1e9, FZ[kc + wc] or -1e9, FZ[kc + wc + 1] or -1e9)
+						local k = j * Wf + i + 1
+						dz = min(dz, max(0, H[k] - fz))
+						if dz > 0.01 and H[k] > 0.5 then
+							if not H0[k] then H0[k] = H[k] end
+							H[k] = max(min(H[k], M.KEEP), H[k] - dz)
+						end
+					end
+				end
 			end
 			for _, c in ipairs(cs) do -- the back wall eats back, but not past the ridge
 				local nx, ny = c.x - c.dx * M.RETREAT * c.R, c.y - c.dy * M.RETREAT * c.R
