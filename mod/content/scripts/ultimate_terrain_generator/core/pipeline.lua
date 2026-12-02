@@ -67,7 +67,7 @@ M.RELIEF = {
 M.DEFAULT_RELIEF = 3
 M.A_WATER = { 30e6, 12e6, 5e6 } -- m^2 drained before a channel holds water: Dry, Normal, Wet (11 km map)
 M.MIN_RIVER = 1500              -- m: shorter leaf rivers are dropped (a map type may set preset.minRiver, e.g. islands)
-M.MAX_COARSE = 300000           -- coarse nodes: the cell is the smallest of 16, 32, 64 m within this
+M.MAX_COARSE = 1200000          -- coarse nodes: the cell is the smallest of 16, 32, 64 m within this (16 m up to 17 km)
 M.PIT_DEPTH = 0.5               -- organisation-field units: shallower pits are not lake sites
 -- Advanced settings (run 5: the owner asked for more control than presets): multipliers on the designed values,
 -- 1 = as designed, clamped to 0 .. max. Order = Studio order; group = the Studio's heading above the slider; needs = the
