@@ -70,6 +70,9 @@ function M.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win)
 	local WT, wsum = {}, 0
 	for t = -R, R do WT[t] = R + 1 - abs(t); wsum = wsum + WT[t] end
 	for t = -R, R do WT[t] = WT[t] / wsum end
+	local WC, wc2 = {}, 0
+	for t = -R, R, 2 do WC[t] = R + 1 - abs(t); wc2 = wc2 + WC[t] end
+	for t = -R, R, 2 do WC[t] = WC[t] / wc2 end
 	local i0, i1, j0, j1 = 2, Wf - 3, 2, Hf - 3
 	if win then i0, i1, j0, j1 = max(2, win[1]), min(Wf - 3, win[2]), max(2, win[3]), min(Hf - 3, win[4]) end
 	local D = M.DEPTH * strength
@@ -98,11 +101,12 @@ function M.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win)
 						local dx, dy = gx / s * 4, gy / s * 4
 						local v, c = 0, 0
 						for t = -R, R do
-							local px, py = x + t * dx, y + t * dy
-							v = v + WT[t] * lat(px, py)
-							-- (the coarse streaks average over a CS times longer reach: with the same reach they came out
-							-- as round wiggles, not streaks)
-							c = c + WT[t] * lat((x + t * dx * CS) / CS + 977, (y + t * dy * CS) / CS + 311)
+							v = v + WT[t] * lat(x + t * dx, y + t * dy)
+						end
+						-- (the coarse streaks average over a CS times longer reach: with the same reach they came out as
+						--  round wiggles, not streaks; every second point is enough, they are smooth)
+						for t = -R, R, 2 do
+							c = c + WC[t] * lat((x + t * dx * CS) / CS + 977, (y + t * dy * CS) / CS + 311)
 						end
 						v = max(-1, min(1, (v + CW * c) * gain / (1 + CW) * 2.2))
 						-- some walls deeply fluted, others hardly (0.3 .. 1.3)
