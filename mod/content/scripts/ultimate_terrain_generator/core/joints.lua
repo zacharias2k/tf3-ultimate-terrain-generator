@@ -31,6 +31,7 @@ M.JITTER = 0.35
 M.HALF_W = 25       -- metres: half-width of a cut (about 50 m across)
 M.DEPTH = 70        -- metres at 100 %: the most a cut takes ...
 M.REACH = 90        -- ... and how far along the joint it looks for lower ground (the cut eats back this far)
+M.MAX_CUT = 40      -- metres: never deeper, whatever the strength (a joint notch, not a canyon)
 M.CAP = 0.7         -- a cut takes at most this share of the drop to that lower ground
 M.DROP0 = 25        -- metres of drop within REACH where cuts start ...
 M.DROP1 = 60        -- ... and are full (gentle ground has no drop and keeps its shape)
@@ -91,7 +92,7 @@ function M.run(H, Wf, Hf, mask, g, strength, seed, ctx)
 		end
 		return best
 	end
-	local D = M.DEPTH * strength
+	local D = min(M.DEPTH * strength, M.MAX_CUT)
 	local R = M.REACH
 	local function hAt(x, y) -- bilinear on the 4 m heights (unchanged: changes go to dH)
 		local fx, fy = x / 4, y / 4

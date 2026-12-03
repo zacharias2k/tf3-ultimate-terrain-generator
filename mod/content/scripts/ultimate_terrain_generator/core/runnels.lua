@@ -11,7 +11,8 @@ HOW
   A second, coarser set of streaks (the same lattice read COARSE times larger) adds a few wide couloirs, and broad
   patches (PATCH_WL) flute some walls deeply and others hardly, so the runnels are not evenly spaced.
   The streaks are shaped into straight-sided V runnels with broad flat-topped ribs, roughened by an unaveraged finer lattice, and cut DEPTH metres (times the slider, harder rock deeper)
-  into the wall. The mean is about zero, so the wall keeps its height; nothing runs after it that smooths.
+  into the wall. The ribs stay at the wall's height and the runnels are cut into it: only erosion (the rock
+  goes to the scree).
   In the runnel floors, small steps (STEP_H) break the fall: chockstones and drops.
 USE (pipeline, after rockerosion.run, before detail.talus)
   runnels.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win)   -- strength 0: returns at once, heights untouched
@@ -113,7 +114,7 @@ function M.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win)
 						local pa = 0.8 + 0.5 * max(-1, min(1, patch(x / M.PATCH_WL, y / M.PATCH_WL) * 2))
 						-- straight-sided V runnels where the streaks cross zero, broad flat-topped ribs between (no narrow
 						-- crest anywhere: sharp ribs looked like veins, a rounded profile like a cartoon; owner 2026-12-01)
-						local shape = min(1, 2.5 * abs(v)) * 1.6 - 1.35
+						local shape = min(1, 2.5 * abs(v)) * 1.6 - 1.6 -- (ribs at the old wall: runnels only erode)
 						-- rough breaks along the runnels: a fine lattice read straight (no fall-line average)
 						shape = 1.05 * (shape + M.ROUGH * lat(x / 0.6 + 4111, y / 0.6 + 2237))
 						local kh = Kc and coarse(Kc, x, y) or 1
@@ -130,7 +131,7 @@ function M.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win)
 							local saw = z / sh - floor(z / sh)
 							d = d - M.STEP_K * sh * saw * gm * min(1, 1.5 * amp) -- (capped: deeper would leave a hollow)
 						end
-						dH[k] = d
+						dH[k] = min(0, d)
 					end
 				end
 			end
