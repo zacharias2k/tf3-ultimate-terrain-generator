@@ -38,6 +38,12 @@ M.ITER = 6          -- passes (10 until 2026-11-30: 6 give the same picture at 6
 M.RESORT = 4        -- re-sort the cells by height every this many passes
 M.FLOW_EXP = 4      -- flow split: drop^4 (fixed in the code; higher: water keeps to the steepest way)
 M.K = 0.12          -- water erosion per pass: K x sqrt(area in cells) x slope x softness (metres)
+M.FINE_CELL = 4     -- the fine stage (after the runnels, which it catches and cuts): this grid ...
+M.FINE_K = 0.05     -- ... this K ...
+M.FINE_ITER = 3     -- ... this many passes ...
+M.FINE_CHANNEL = 1.5 -- ... and only in a runnel: full where it lies this many metres below the ground ...
+M.FINE_ACROSS = 2.5 -- ... this many cells to either side, across the fall line; at most
+M.FINE_MAX = 20     -- ... this many metres per cell
 M.MASK = 0.5  
 M.TILE_K = 0.62     -- hardness a tile's samples need
 M.TILE_SHARE = 0.5  -- share of a tile's samples on steep hard rock
@@ -50,11 +56,11 @@ M.SPECK_WL = { 90, 40 } -- down at full folding (10 events: x 2.5 / 2.5 ... 4 ev
 local smoothstep = grid.smoothstep
 
 -- H: 4 m heights (flat, Wf x Hf), mask/Kc: coarse arrays (g.w x g.h), win: optional window { i0, i1, j0, j1 } (4 m)
-function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris)
+function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris, fine)
 	local strength = (settings.tune and settings.tune.rockErosion) or 1
 	if strength <= 0 or not mask or not Kc then return end
 	local wc, hc, cellC = g.w, g.h, g.cell
-	local C, T, MG = M.CELL, M.TILE, M.MARGIN
+	local C, T, MG = fine and M.FINE_CELL or M.CELL, M.TILE, M.MARGIN
 	local R = C / 4 -- 4 m nodes per cell
 	local nT = (T + 2 * MG) / C -- cells per tile side
 	local jn = noise.perlin(noise.derive(seed, "joints"))
@@ -89,7 +95,7 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris)
 	local DY = { 0, 0, 1, -1, 1, -1, 1, -1 }
 	local DL = { 1, 1, 1, 1, 1.41421356, 1.41421356, 1.41421356, 1.41421356 }
 	local INV, WT, NB = {}, {}, {}
-	for d = 1, 8 do INV[d] = 1 / (DL[d] * M.CELL); WT[d], NB[d] = 0, 0 end
+	for d = 1, 8 do INV[d] = 1 / (DL[d] * C); WT[d], NB[d] = 0, 0 end
 	local mapW, mapH = (Wf - 1) * 4, (Hf - 1) * 4
 	local tx0, tx1, ty0, ty1 = 0, floor(mapW / T), 0, floor(mapH / T)
 	if win then
@@ -147,10 +153,12 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris)
 				local order = {}
 				for k = 1, n do order[k] = k end
 				local function byHeight(a, b) return Z[a] > Z[b] end
-				local Kw = M.K * strength * 40 / M.ITER -- the same total wear with fewer passes
+				local iter = fine and M.FINE_ITER or M.ITER
+				local Kw = (fine and M.FINE_K or M.K) * strength * 40 / M.ITER -- the same total wear with fewer passes
 				local FE = M.FLOW_EXP
 				local recv, rslope = {}, {}
-				for it = 1, M.ITER do
+				local cut = {} -- (fine: metres taken per cell so far)
+				for it = 1, iter do
 					if it == 1 then table.sort(order, byHeight) end -- once: the order barely changes over the passes
 					for k = 1, n do A[k] = 1 end
 					-- water: highest first, split to lower neighbours by drop^FLOW_EXP; remember the steepest receiver
@@ -190,6 +198,30 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris)
 					for k = 1, n do
 						if not fixed[k] and S[k] > 0 and recv[k] and recv[k] > 0 then
 							local dz = Kw * sqrt(A[k]) * rslope[k] * S[k]
+							if fine then
+								-- only in a runnel: lower than the ground FINE_ACROSS cells to either side, across the fall line
+								-- (bilinear: a test against the next cells made a chequerboard), by up to FINE_CHANNEL m; the
+								-- slope from the central differences, not the steepest neighbour (zigzags on oblique runnels)
+								local ci, cj = (k - 1) % nT, floor((k - 1) / nT)
+								local r = M.FINE_ACROSS
+								if ci > r + 1 and cj > r + 1 and ci < nT - r - 2 and cj < nT - r - 2 then
+									local gx, gy = (Z[k + 1] - Z[k - 1]) / (2 * C), (Z[k + nT] - Z[k - nT]) / (2 * C)
+									local gl = sqrt(gx * gx + gy * gy)
+									if gl > 0 then
+										local ax, ay = -gy / gl * r, gx / gl * r
+										local function at(fx, fy)
+											local ix, iy = floor(fx), floor(fy)
+											local tx, ty = fx - ix, fy - iy
+											local q = iy * nT + ix + 1
+											return (Z[q] * (1 - tx) + Z[q + 1] * tx) * (1 - ty) + (Z[q + nT] * (1 - tx) + Z[q + nT + 1] * tx) * ty
+										end
+										local m = (at(ci + ax, cj + ay) + at(ci - ax, cj - ay)) / 2 - Z[k]
+										dz = Kw * sqrt(A[k]) * gl * S[k] * min(1, max(0, m / M.FINE_CHANNEL))
+										dz = min(dz, M.FINE_MAX - (cut[k] or 0))
+										cut[k] = (cut[k] or 0) + max(0, dz)
+									else dz = 0 end
+								else dz = 0 end
+							end
 							local floorZ = Z[recv[k]] + 0.05
 							if Z[k] - dz < floorZ then dz = max(0, Z[k] - floorZ) end
 							Z[k] = Z[k] - dz
