@@ -29,7 +29,8 @@ M.CELL = 32         -- metres: drainage grid (and the troughs')
 M.KEEP_DETAIL = 0.08 -- share of the rock detail kept where the ice ground
 M.POLISH = { 0.5, 8 } -- metres the ice lowered: from the first the detail is ground off, fully from the second
 M.GRIND_R = 4       -- 4 m nodes: grinding toward a blurred surface (two box passes of this radius, ~70 m) ...
-M.GRIND_SLOPE = { 0.7, 1.4 } -- ... full below the first slope, none above the second (walls stay walls)
+M.GRIND_SLOPE = { 0.3, 0.6 } -- ... full below the first slope (17 deg), none above the second (31 deg): only the floors,
+                             -- the mountains keep their walls
 M.TROUGH_SKIP = 10  -- metres: no cirque where the trough cut this much
 M.HEAD_BELOW = 0.15 -- cirques sit down to this share of (top - snow line) below the snow line ...
 M.MIN_HIGH = 0.35   -- ... but never below this share of the highest land

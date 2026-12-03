@@ -196,13 +196,15 @@ function M.run(settings, map, hooks)
 
 	ctx.note("Adding surface detail and gullies")
 	local H = detail.upsample(lf.h, g, Wf, Hf, lf.kind, s, shape.preset, s.seed, ctx, lf.rough, lf.steps, lf.K, nil, lf.strata, lf.strataSl, shape.phi)
+	-- the rock weathers coarse (erosion, 16 m) then fine (joints, runnels); then the ice age grinds the floors; then
+	-- rockfall and sediment after the ice
 	if lf.strata then
+		ctx.note("Weathering the rock")
+		rockerosion.run(H, Wf, Hf, lf.strata, shape.K, g, s, s.seed, ctx)
 		if s.tune.joints > 0 then
 			ctx.note("Cracking the walls along their joints")
 			joints.run(H, Wf, Hf, lf.strata, g, 2 * s.tune.joints * s.tune.strata, s.seed, ctx) -- Rock beds 100 %: joints x 2
 		end
-		ctx.note("Weathering the rock")
-		rockerosion.run(H, Wf, Hf, lf.strata, shape.K, g, s, s.seed, ctx)
 		if s.tune.runnels > 0 then
 			ctx.note("Fluting the rock walls")
 			runnels.run(H, Wf, Hf, lf.strata, shape.K, g, s.tune.runnels, s.seed, ctx)
