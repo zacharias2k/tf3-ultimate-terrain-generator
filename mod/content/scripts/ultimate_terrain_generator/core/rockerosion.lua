@@ -15,8 +15,7 @@ HOW
                  few passes);
                  water erosion: lowered by K x sqrt(area) x slope x softness, never below the cell it drains to (no
                  hollows);
-                 rockfall: where a cell stands above a neighbour by more than the rock's critical slope (hard rock
-                 steeper), the excess slides half down: walls retreat, debris piles at their foot.
+                 (rockfall is in scree.lua: the walls retreat there and feed the scree)
   The change (8 m) is added to the 4 m heights bilinearly, faded out over the margin.
   Softness: 1 - hardness (geology), plus a pattern of joints (thin weak lines) that the couloirs follow.
 
@@ -38,8 +37,6 @@ M.ITER = 6          -- passes (10 until 2026-11-30: 6 give the same picture at 6
 M.RESORT = 4        -- re-sort the cells by height every this many passes
 M.FLOW_EXP = 4      -- flow split: drop^4 (fixed in the code; higher: water keeps to the steepest way)
 M.K = 0.12          -- water erosion per pass: K x sqrt(area in cells) x slope x softness (metres)
-M.CRIT_HARD = 1.8   -- critical slope of hard rock (61 degrees): steeper walls shed rock
-M.CRIT_SOFT = 0.8   -- ... of soft rock (39 degrees)
 M.MASK = 0.5  
 M.TILE_K = 0.62     -- hardness a tile's samples need
 M.TILE_SHARE = 0.5  -- share of a tile's samples on steep hard rock
@@ -195,25 +192,6 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win)
 							local floorZ = Z[recv[k]] + 0.05
 							if Z[k] - dz < floorZ then dz = max(0, Z[k] - floorZ) end
 							Z[k] = Z[k] - dz
-						end
-					end
-					-- rockfall: excess over the critical slope slides half down to the steepest lower neighbour
-					for q = 1, n do
-						local k = order[q]
-						if not fixed[k] and S[k] > 0 then
-							local r = recv[k]
-							if r and r > 0 then
-								local ci, cj = (k - 1) % nT, floor((k - 1) / nT)
-								local ri, rj = (r - 1) % nT, floor((r - 1) / nT)
-								local dist = ((ri ~= ci and rj ~= cj) and 1.41421356 or 1) * C
-								local crit = M.CRIT_HARD + (M.CRIT_SOFT - M.CRIT_HARD) * min(1, S[k])
-								local ex = (Z[k] - Z[r]) - crit * dist
-								if ex > 0 then
-									local m = 0.5 * ex
-									Z[k] = Z[k] - m * 0.5
-									if not fixed[r] then Z[r] = Z[r] + m * 0.5 end
-								end
-							end
 						end
 					end
 				end

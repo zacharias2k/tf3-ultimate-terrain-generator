@@ -6,14 +6,16 @@ WHY
   repose - at the foot of the walls, in hollows and on trough floors. It fills; it never stands higher than its wall.
   (Replaces detail.talus, cones from the rock-step walls only, which piled up to hills where they met.)
 HOW (CELL metre grid, the mean of the 4 m nodes)
-  Every cell steeper than SRC_SLOPE sheds a packet of rock (VOL metres x strength, more the steeper). Highest first,
+  Rockfall: where a cell stands above its lowest neighbour by more than the rock's critical slope (hard rock 61 degrees,
+  soft 39, from the coarse hardness Kc), RETREAT of the excess breaks off: the wall retreats. Of that rock, strength
+  (the Scree slider: the share that stays as scree) becomes a packet. Highest first,
   each packet rolls down the steepest way while the ground is steeper than REPOSE; where it is gentler, it is laid down:
   the cell is raised until it stands REPOSE above its lowest neighbour (in a pit: up to that neighbour), the rest rolls
   on. So scree builds aprons at the angle of repose from the wall's foot outwards and fills hollows, and a packet
-  never rises above where it came from. The walls keep their height (the rock fell from the 4 m detail). The change
-  is added to the 4 m heights (bilinear); only raises.
+  never rises above where it came from. The change (walls lowered, scree raised) is added to the 4 m heights
+  (bilinear).
 USE
-  scree.run(H, Wf, Hf, strength, ctx)   -- strength 0: returns at once
+  scree.run(H, Wf, Hf, strength, ctx, Kc, g, rockfall)   -- rockfall false and strength 0: returns at once
 ]]
 
 local grid = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/grid.lua"
@@ -22,13 +24,15 @@ local M = {}
 local floor, sqrt, max, min = math.floor, math.sqrt, math.max, math.min
 
 M.CELL = 16         -- metres
-M.SRC_SLOPE = 1.0   -- m/m: cells steeper than this (45 degrees) shed rock ...
-M.VOL = 9.0         -- ... this many metres per cell at 100 % (x (slope - SRC_SLOPE + 0.5), at most 3x)
+M.CRIT_HARD = 1.8   -- m/m: critical slope of hard rock (61 degrees): steeper walls shed rock
+M.CRIT_SOFT = 0.8   -- m/m: ... of soft rock (39 degrees)
+M.RETREAT = 0.15    -- share of the excess over the critical slope that breaks off (on rock only: mask)
 M.REPOSE = 0.65     -- m/m: angle of repose (33 degrees)
 M.MAX_STEPS = 400   -- cells a packet may roll
 
-function M.run(H, Wf, Hf, strength, ctx)
-	if not strength or strength <= 0 then return end
+function M.run(H, Wf, Hf, strength, ctx, Kc, g, rockfall, mask)
+	strength = strength or 0
+	if not rockfall and strength <= 0 then return end
 	local f = floor(M.CELL / 4)
 	local w, h = floor((Wf - 1) / f) + 1, floor((Hf - 1) / f) + 1
 	local n = w * h
@@ -49,20 +53,32 @@ function M.run(H, Wf, Hf, strength, ctx)
 	local DI, DJ = { -1, 0, 1, -1, 1, -1, 0, 1 }, { -1, -1, -1, 0, 0, 1, 1, 1 }
 	local DD = {}
 	for d = 1, 8 do DD[d] = (DI[d] ~= 0 and DJ[d] ~= 0) and C * 1.41421356 or C end
-	-- sources: steep cells, highest first
+	-- rockfall: cells steeper than their rock holds to the lowest neighbour lose RETREAT of the excess; the scree
+	-- sources, highest first
 	local src = {}
-	for j = 1, h - 2 do
-		for i = 1, w - 2 do
-			local k = j * w + i + 1
-			local z = Z[k]
-			if z > 2 then
-				local gx, gy = (Z[k + 1] - Z[k - 1]) / (2 * C), (Z[k + w] - Z[k - w]) / (2 * C)
-				local sl = sqrt(gx * gx + gy * gy)
-				if sl > M.SRC_SLOPE then src[#src + 1] = { k = k, z = z, v = M.VOL * strength * min(3, sl - M.SRC_SLOPE + 0.5) } end
+	if rockfall then
+		for j = 1, h - 2 do
+			for i = 1, w - 2 do
+				local k = j * w + i + 1
+				local z = Z[k]
+				if z > 2 then
+					local lo, ld = math.huge, 1
+					for d = 1, 8 do
+						local zn = Z[k + DJ[d] * w + DI[d]]
+						if zn < lo then lo, ld = zn, d end
+					end
+					local x, y = (i + 0.5) * C, (j + 0.5) * C
+					local m = mask and grid.smoothstep(0.3, 0.8, grid.sample(mask, g.w, g.h, g.cell, x, y)) or 1
+					local kh = Kc and grid.sample(Kc, g.w, g.h, g.cell, x, y) or 0.5
+					local crit = M.CRIT_HARD + (M.CRIT_SOFT - M.CRIT_HARD) * (1 - min(1, max(0, kh)))
+					local ex = (z - lo) - crit * DD[ld]
+					if ex > 0 and m > 0 then src[#src + 1] = { k = k, z = z, e = M.RETREAT * ex * m } end
+				end
 			end
 		end
+		for _, s in ipairs(src) do Z[s.k] = Z[s.k] - s.e; s.v = s.e * strength end
 	end
-	table.sort(src, function(a, b) return a.z > b.z end)
+	table.sort(src, function(a, b) return a.z > b.z or (a.z == b.z and a.k < b.k) end)
 	local repose = M.REPOSE
 	for q, s in ipairs(src) do
 		local c, vol, top = s.k, s.v, s.z
@@ -92,16 +108,21 @@ function M.run(H, Wf, Hf, strength, ctx)
 					vol = vol - dz
 				end
 				if vol < 0.01 then break end
-				if Z[c] >= top - 1 then break end -- (filled up to where it fell from: the rest stays)
+				if Z[c] >= top - 1 then Z[c] = Z[c] + vol; vol = 0; break end -- (filled up to where it fell from: the rest stays)
 				c = c + DJ[ld] * w + DI[ld]
 			end
 		end
+		-- (a packet still rolling after MAX_STEPS stays where it is; one that left the map or reached water is gone)
+		if vol >= 0.01 and Z[c] >= 0.5 then
+			local ci, cj = (c - 1) % w, floor((c - 1) / w)
+			if ci > 0 and cj > 0 and ci < w - 1 and cj < h - 1 then Z[c] = Z[c] + vol end
+		end
 		if ctx and ctx.tick and q % 20000 == 0 then ctx.tick() end
 	end
-	-- add to the 4 m heights (bilinear on the raise)
+	-- add to the 4 m heights (bilinear on the change)
 	local R = {}
 	local any = false
-	for k = 1, n do R[k] = Z[k] - Z0[k]; if R[k] > 0.01 then any = true end end
+	for k = 1, n do R[k] = Z[k] - Z0[k]; if R[k] > 0.01 or R[k] < -0.01 then any = true end end
 	if not any then return end
 	for j = 0, Hf - 1 do
 		local fy = (j - (f - 1) / 2) / f
@@ -114,7 +135,7 @@ function M.run(H, Wf, Hf, strength, ctx)
 			local tx = max(0, min(1, fx - ix))
 			local k = jy * w + ix + 1
 			local d = grid.bilerp(R, w, k, tx, ty)
-			if d > 0.01 then H[row + i] = H[row + i] + d end
+			if d > 0.01 or d < -0.01 then H[row + i] = H[row + i] + d end
 		end
 	end
 end

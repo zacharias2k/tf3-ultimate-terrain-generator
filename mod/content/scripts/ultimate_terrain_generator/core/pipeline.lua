@@ -217,7 +217,8 @@ function M.run(settings, map, hooks)
 		cirques.run(H, Wf, Hf, gl * s.tune.cirques, s.seed, ctx)
 	end
 	ctx.note("Piling up the scree")
-	scree.run(H, Wf, Hf, s.tune.talus, ctx)
+	-- rockfall (walls retreat; part of the rock erosion) feeds the scree; the Scree slider is the share that stays
+	scree.run(H, Wf, Hf, s.tune.talus, ctx, shape.K, g, lf.strata and s.tune.rockErosion > 0, lf.strata)
 	stage("detail")
 	ctx.note("Cutting the river beds")
 	detail.carve(H, Wf, Hf, paths, ctx)
