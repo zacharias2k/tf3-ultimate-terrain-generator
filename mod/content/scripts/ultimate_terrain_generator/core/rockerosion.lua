@@ -39,13 +39,14 @@ M.RESORT = 4        -- re-sort the cells by height every this many passes
 M.FLOW_EXP = 4      -- flow split: drop^4 (fixed in the code; higher: water keeps to the steepest way)
 M.K = 0.12          -- water erosion per pass: K x sqrt(area in cells) x slope x softness (metres)
 M.FINE_CELL = 4     -- the fine stage (after the runnels, which it catches and cuts): this grid ...
-M.FINE_K = 0.05     -- ... this K ...
-M.FINE_ITER = 3     -- ... this many passes ...
+M.FINE_K = 0.075    -- ... this K ...
+M.FINE_ITER = 2     -- ... this many passes ...
 M.FINE_CHANNEL = 1.5 -- ... and only in a runnel: full where it lies this many metres below the ground ...
 M.FINE_ACROSS = 2.5 -- ... this many cells to either side, across the fall line; at most
 M.FINE_MAX = 20     -- ... this many metres per cell. Outside runnels it cuts where sqrt(area in cells) reaches
 M.FINE_FLOW = 12    -- ... this (the water runs on below a runnel's end); hard rock is worn at least FINE_SOFT
 M.FINE_SOFT = 0.5
+M.FINE_PAD = 6      -- cells around the rock the fine stage works on
 M.MASK = 0.5  
 M.TILE_K = 0.62     -- hardness a tile's samples need
 M.TILE_SHARE = 0.5  -- share of a tile's samples on steep hard rock
@@ -124,6 +125,36 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris, fine)
 				local Z, Z0, S, A, fixed, fineS = {}, {}, {}, {}, {}, {}
 				local n = nT * nT
 				local ok = true
+				-- fine: only the rock and FINE_PAD cells around it are worked (the rest of the tile is held fixed)
+				local active
+				if fine then
+					-- rock cells, widened by FINE_PAD in both directions (running counts: a row pass, then a column pass)
+					local P, rock, row = M.FINE_PAD, {}, {}
+					for cj = 0, nT - 1 do
+						for ci = 0, nT - 1 do
+							rock[cj * nT + ci + 1] = coarse(mask, max(0, min(mapW, bx + ci * C)), max(0, min(mapH, by + cj * C))) >= 0.3 and 1 or 0
+						end
+					end
+					for cj = 0, nT - 1 do
+						local base, c = cj * nT, 0
+						for ci = 0, min(nT - 1, P) do c = c + rock[base + ci + 1] end
+						for ci = 0, nT - 1 do
+							row[base + ci + 1] = c
+							if ci + P + 1 <= nT - 1 then c = c + rock[base + ci + P + 2] end
+							if ci - P >= 0 then c = c - rock[base + ci - P + 1] end
+						end
+					end
+					active = {}
+					for ci = 0, nT - 1 do
+						local c = 0
+						for cj = 0, min(nT - 1, P) do c = c + row[cj * nT + ci + 1] end
+						for cj = 0, nT - 1 do
+							if c > 0 then active[cj * nT + ci + 1] = true end
+							if cj + P + 1 <= nT - 1 then c = c + row[(cj + P + 1) * nT + ci + 1] end
+							if cj - P >= 0 then c = c - row[(cj - P) * nT + ci + 1] end
+						end
+					end
+				end
 				for cj = 0, nT - 1 do
 					for ci = 0, nT - 1 do
 						local k = cj * nT + ci + 1
@@ -132,16 +163,16 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris, fine)
 						if z == nil then z = -1e9 end
 						Z[k], Z0[k] = z, z
 						local edge = min(ci, cj, nT - 1 - ci, nT - 1 - cj) * C
-						fixed[k] = edge < MG or z < 20 -- (also cells off the map or outside the window: z = -1e9)
+						fixed[k] = edge < MG or z < 20 or (active and not active[k]) -- (also cells off the map or outside the window: z = -1e9)
 						if not fixed[k] then
 							local kh = coarse(Kc, x, y)
-						if sn then -- speckles: spots where the noise is far from zero, hard (+) or soft (-)
+						if sn and not fine then -- speckles: spots where the noise is far from zero, hard (+) or soft (-)
 							local v = sn(x / M.SPECK_WL[1], y / M.SPECK_WL[1]) + 0.5 * sn(x / M.SPECK_WL[2] + 7.1, y / M.SPECK_WL[2] - 3.3)
 							local spot = smoothstep(0.3, 0.5, abs(v))
 							if spot > 0 then kh = max(0, min(1, kh + (v > 0 and 1 or -1) * SP * spot)) end
 						end
 							-- joints: thin weak lines (ridged noise) the couloirs follow
-							local jv = 1 - abs(jn(x / M.JOINT_WL, y / M.JOINT_WL))
+							local jv = fine and 0 or 1 - abs(jn(x / M.JOINT_WL, y / M.JOINT_WL)) -- (fine: the runnels are its lines)
 							jv = jv * jv * jv * jv
 							-- fades in over a margin's width inside the fixed border (tiles join without seams)
 							S[k] = max(0.05, min(1.5, (1 - kh) + M.JOINT * jv)) * smoothstep(0.3, 0.8, coarse(mask, x, y))
@@ -154,7 +185,7 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris, fine)
 				end
 				-- passes
 				local order = {}
-				for k = 1, n do order[k] = k end
+				for k = 1, n do if not active or active[k] then order[#order + 1] = k end end
 				local function byHeight(a, b) return Z[a] > Z[b] end
 				local iter = fine and M.FINE_ITER or M.ITER
 				local Kw = (fine and M.FINE_K or M.K) * strength * 40 / M.ITER -- the same total wear with fewer passes
@@ -165,7 +196,7 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris, fine)
 					if it == 1 then table.sort(order, byHeight) end -- once: the order barely changes over the passes
 					for k = 1, n do A[k] = 1 end
 					-- water: highest first, split to lower neighbours by drop^FLOW_EXP; remember the steepest receiver
-					for q = 1, n do
+					for q = 1, #order do
 						local k = order[q]
 						local z = Z[k]
 						if z > -1e8 then
@@ -198,7 +229,8 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris, fine)
 						end
 					end
 					-- water erosion (never below the receiver)
-					for k = 1, n do
+					for q = 1, #order do
+						local k = order[q]
 						if not fixed[k] and S[k] > 0 and recv[k] and recv[k] > 0 then
 							local dz = Kw * sqrt(A[k]) * rslope[k] * S[k]
 							if fine then
@@ -235,7 +267,7 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris, fine)
 				end
 				-- no hollows (puddles): priority flood from the fixed border, every free cell at least a little above the
 				-- cell it was reached from
-				do
+				if not fine then -- (the fine stage: the sediment fills its few hollows)
 					local heap, hn, done = {}, 0, {}
 					local function push(k)
 						hn = hn + 1
