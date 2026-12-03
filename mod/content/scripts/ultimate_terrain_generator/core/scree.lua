@@ -29,7 +29,11 @@ M.CRIT_HARD = 1.8   -- m/m: critical slope of hard rock (61 degrees): steeper wa
 M.CRIT_SOFT = 0.8   -- m/m: ... of soft rock (39 degrees)
 M.RETREAT = 0.15    -- share of the excess over the critical slope that breaks off (on rock only: mask)
 M.REPOSE = 0.65     -- m/m: angle of repose (33 degrees)
+M.GATHER = 1.0      -- a source gives (its catchment on the runnel heights)^GATHER: the couloirs, where the rock of the
+                    -- walls above gathers, give far more, the ridges less (the total stays the same)
 M.MAX_STEPS = 400   -- cells a packet may roll
+M.CONVERGE = 1      -- the packets find their way on the cell's mean lowered by this share towards its lowest 4 m node:
+                    -- runnels and couloirs stay on the coarse grid and gather the scree (cones below them, not one apron)
 
 function M.run(H, Wf, Hf, strength, ctx, Kc, g, rockfall, mask, debris)
 	strength = strength or 0
@@ -38,15 +42,20 @@ function M.run(H, Wf, Hf, strength, ctx, Kc, g, rockfall, mask, debris)
 	local w, h = floor((Wf - 1) / f) + 1, floor((Hf - 1) / f) + 1
 	local n = w * h
 	local C = M.CELL
-	local Z = {}
+	local Z, O = {}, {}
 	for j = 0, h - 1 do
 		for i = 0, w - 1 do
-			local s, c = 0, 0
+			local s, c, lo = 0, 0, math.huge
 			for jj = j * f, min(Hf - 1, j * f + f - 1) do
 				local row = jj * Wf + 1
-				for ii = i * f, min(Wf - 1, i * f + f - 1) do s = s + H[row + ii]; c = c + 1 end
+				for ii = i * f, min(Wf - 1, i * f + f - 1) do
+					local z = H[row + ii]
+					s = s + z; c = c + 1
+					if z < lo then lo = z end
+				end
 			end
 			Z[j * w + i + 1] = s / c
+			O[j * w + i + 1] = M.CONVERGE * (s / c - lo)
 		end
 	end
 	local Z0 = {}
@@ -92,6 +101,27 @@ function M.run(H, Wf, Hf, strength, ctx, Kc, g, rockfall, mask, debris)
 			if e > 0.01 then src[#src + 1] = { k = kc, z = Z[kc], v = e * strength } end
 		end
 	end
+	-- the catchments on the runnel heights (each cell passes its own and what it got to its steepest lower neighbour)
+	if M.GATHER > 0 and #src > 0 then
+		local ord, A = {}, {}
+		for k = 1, n do ord[k] = k; A[k] = 1 end
+		table.sort(ord, function(a, b) return Z[a] - O[a] > Z[b] - O[b] or (Z[a] - O[a] == Z[b] - O[b] and a < b) end)
+		for _, k in ipairs(ord) do
+			local ci, cj = (k - 1) % w, floor((k - 1) / w)
+			if ci > 0 and cj > 0 and ci < w - 1 and cj < h - 1 then
+				local zr, bs, bn = Z[k] - O[k], 0, nil
+				for d = 1, 8 do
+					local cn = k + DJ[d] * w + DI[d]
+					local sl = (zr - Z[cn] + O[cn]) / DD[d]
+					if sl > bs then bs, bn = sl, cn end
+				end
+				if bn then A[bn] = A[bn] + A[k] end
+			end
+		end
+		local sv, sw = 0, 0
+		for _, q in ipairs(src) do q.wg = A[q.k] ^ M.GATHER; sv = sv + q.v; sw = sw + q.v * q.wg end
+		if sw > 0 then for _, q in ipairs(src) do q.v = q.v * q.wg * sv / sw end end
+	end
 	table.sort(src, function(a, b) return a.z > b.z or (a.z == b.z and a.k < b.k) end)
 	local repose = M.REPOSE
 	for q, s in ipairs(src) do
@@ -112,9 +142,10 @@ function M.run(H, Wf, Hf, strength, ctx, Kc, g, rockfall, mask, debris)
 				-- steepest way down and the lowest neighbour
 				local bd, bs, ld, lz = 0, -math.huge, 0, math.huge
 				for d = 1, 8 do
-					local zn = Z[c + DJ[d] * w + DI[d]]
-					local sl = (Z[c] - zn) / DD[d]
-					if sl > bs then bs, bd = sl, d end
+					local cn = c + DJ[d] * w + DI[d]
+					local zn = Z[cn]
+					local sl = (Z[c] - O[c] - zn + O[cn]) / DD[d] -- (the way: in the runnels)
+					if sl > bs and zn < Z[c] then bs, bd = sl, d end -- (and downhill)
 					if zn < lz then lz, ld = zn, d end
 				end
 				if bs > repose then
