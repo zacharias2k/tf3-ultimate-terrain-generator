@@ -58,25 +58,25 @@ M.KEEP = 5          -- metres: nothing is carved below this (no puddles by the w
 -- the troughs (ice-age glaciers down the drainage): snow gathers above the ice-age snow line and melts below it; the
 -- ice flows down the drainage (order / recv, outlets first). Where enough ice flows, the valley becomes a trough: a flat
 -- floor following the valley's fall, U-shaped walls up to the shoulder. Lowers H in place (never raises).
-local T = {}
-M.TROUGH = T
-T.ELA = 0.85      -- ice-age snow line: height percentile of the land without ice ...
-T.ELA_DROP = 0.2  -- ... lowered by this per unit of strength (the slider is the strength of the ice age)
-T.MELT = 5        -- melting below the snow line: cells of area lost per node at sea level (tongue length)
-T.FLOOR = 650     -- metres: floor half-width for 1 km^2 of net accumulation area (times sqrt) ...
-T.MAX = 1200      -- ... at most
-T.DEPTH = 110     -- metres: ice depth above the floor for 1 km^2 (times sqrt) ...
-T.DMAX = 220      -- ... at most
-T.WALL = 1.0      -- wall slope from the floor's edge ...
-T.SHOULDER = 1.6  -- ... up to this x the ice depth above the floor
-T.REACH = 4       -- the ice reaches this many depths sideways beyond the floor
-T.U = 2.5         -- U shape within the ice: height share u becomes u^U
-T.RELAX = 4       -- smoothing passes of the floor and wall position
-T.FLOW_SMOOTH = 25 -- passes smoothing the floor along the flow (it follows the valley's general fall) ...
-T.MIN_FALL = 0.03 -- ... and it falls at least this down the valley (no flat plates over filled pits)
-T.MIN = 0.6e6     -- m^2: net accumulation area a channel needs to count as a glacier
+local TR = {}
+M.TROUGH = TR
+TR.ELA = 0.85      -- ice-age snow line: height percentile of the land without ice ...
+TR.ELA_DROP = 0.2  -- ... lowered by this per unit of strength (the slider is the strength of the ice age)
+TR.MELT = 5        -- melting below the snow line: cells of area lost per node at sea level (tongue length)
+TR.FLOOR = 650     -- metres: floor half-width for 1 km^2 of net accumulation area (times sqrt) ...
+TR.MAX = 1200      -- ... at most
+TR.DEPTH = 110     -- metres: ice depth above the floor for 1 km^2 (times sqrt) ...
+TR.DMAX = 220      -- ... at most
+TR.WALL = 1.0      -- wall slope from the floor's edge ...
+TR.SHOULDER = 1.6  -- ... up to this x the ice depth above the floor
+TR.REACH = 4       -- the ice reaches this many depths sideways beyond the floor
+TR.U = 2.5         -- U shape within the ice: height share u becomes u^U
+TR.RELAX = 4       -- smoothing passes of the floor and wall position
+TR.FLOW_SMOOTH = 25 -- passes smoothing the floor along the flow (it follows the valley's general fall) ...
+TR.MIN_FALL = 0.03 -- ... and it falls at least this down the valley (no flat plates over filled pits)
+TR.MIN = 0.6e6     -- m^2: net accumulation area a channel needs to count as a glacier
 
-local function elaShare(strength) return T.ELA - T.ELA_DROP * (strength or 1) end
+local function elaShare(strength) return TR.ELA - TR.ELA_DROP * (strength or 1) end
 
 local function troughs(H, g, sea, water, channel, order, recv, glacier, ctx)
 	local w, h, cell = g.w, g.h, g.cell
@@ -93,7 +93,7 @@ local function troughs(H, g, sea, water, channel, order, recv, glacier, ctx)
 	for idx = #order, 1, -1 do
 		local c = order[idx]
 		if not sea[c] then
-			Q[c] = max(0, Q[c] + area * (H[c] > ela and min(1, 4 * (H[c] - ela) / range) or T.MELT * (H[c] - ela) / ela))
+			Q[c] = max(0, Q[c] + area * (H[c] > ela and min(1, 4 * (H[c] - ela) / range) or TR.MELT * (H[c] - ela) / ela))
 			local r = recv[c]
 			if r > 0 and Q[c] > 0 then Q[r] = Q[r] + Q[c] end
 		end
@@ -101,12 +101,12 @@ local function troughs(H, g, sea, water, channel, order, recv, glacier, ctx)
 	local seeds = { n = 0, x = {}, y = {}, node = {}, z = {}, off = {}, D = {} }
 	local sid = {}
 	for k = 1, n do
-		if channel[k] and Q[k] >= T.MIN then
+		if channel[k] and Q[k] >= TR.MIN then
 			local id = seeds.n + 1
 			seeds.n, seeds.node[id], seeds.z[id], sid[k] = id, k, H[k], id
 			seeds.x[id], seeds.y[id] = ((k - 1) % w) * cell, floor((k - 1) / w) * cell
-			seeds.off[id] = min(T.MAX, T.FLOOR * sqrt(Q[k] / 1e6)) * glacier -- (floor half-width)
-			seeds.D[id] = min(T.DMAX, T.DEPTH * sqrt(Q[k] / 1e6)) * glacier
+			seeds.off[id] = min(TR.MAX, TR.FLOOR * sqrt(Q[k] / 1e6)) * glacier -- (floor half-width)
+			seeds.D[id] = min(TR.DMAX, TR.DEPTH * sqrt(Q[k] / 1e6)) * glacier
 		end
 	end
 	if seeds.n == 0 then return end
@@ -117,7 +117,7 @@ local function troughs(H, g, sea, water, channel, order, recv, glacier, ctx)
 		local b = r and r > 0 and sid[r]
 		if b then down[id] = b; ups[b] = ups[b] or {}; ups[b][#ups[b] + 1] = id end
 	end
-	for _ = 1, T.FLOW_SMOOTH do
+	for _ = 1, TR.FLOW_SMOOTH do
 		local nz = {}
 		for id = 1, seeds.n do
 			local sum, c = seeds.z[id], 1
@@ -133,7 +133,7 @@ local function troughs(H, g, sea, water, channel, order, recv, glacier, ctx)
 		local b = r and r > 0 and sid[r]
 		if a and b then
 			local dx, dy = ((c - 1) % w - (r - 1) % w) * cell, (floor((c - 1) / w) - floor((r - 1) / w)) * cell
-			local z = seeds.z[b] + T.MIN_FALL * sqrt(dx * dx + dy * dy)
+			local z = seeds.z[b] + TR.MIN_FALL * sqrt(dx * dx + dy * dy)
 			if z > seeds.z[a] then seeds.z[a] = z end
 		end
 	end
@@ -149,7 +149,7 @@ local function troughs(H, g, sea, water, channel, order, recv, glacier, ctx)
 	end
 	for id = 1, seeds.n do fixed[seeds.node[id]] = true end
 	local function isFixed(k) return fixed[k] end
-	for _ = 1, T.RELAX do
+	for _ = 1, TR.RELAX do
 		grid.blur(Fz, w, h, 2, isFixed, ctx)
 		grid.blur(Cw, w, h, 2, nil, ctx)
 		grid.blur(Dw, w, h, 2, nil, ctx)
@@ -159,11 +159,11 @@ local function troughs(H, g, sea, water, channel, order, recv, glacier, ctx)
 	for k = 1, n do
 		local D = Dw[k]
 		local u = D > 1 and (H[k] - Fz[k]) / D or 2
-		local reach = 1 - smoothstep(0.75, 1, Cw[k] / max(1, T.REACH * D))
-		local T = (u > 0 and u < 1 and reach > 0) and H[k] + reach * (Fz[k] + D * u ^ T.U - H[k]) or H[k]
+		local reach = 1 - smoothstep(0.75, 1, Cw[k] / max(1, TR.REACH * D))
+		local T = (u > 0 and u < 1 and reach > 0) and H[k] + reach * (Fz[k] + D * u ^ TR.U - H[k]) or H[k]
 		if D > 1 and reach > 0 then
-			local tw = Fz[k] + T.WALL * max(0, Cw[k])
-			local wsh = 1 - smoothstep(0.7 * T.SHOULDER * D, T.SHOULDER * D, H[k] - Fz[k])
+			local tw = Fz[k] + TR.WALL * max(0, Cw[k])
+			local wsh = 1 - smoothstep(0.7 * TR.SHOULDER * D, TR.SHOULDER * D, H[k] - Fz[k])
 			if tw < T and wsh > 0 then T = T + reach * wsh * (tw - T) end
 		end
 		if land(k) and T < H[k] - 0.01 then H[k] = T end
