@@ -42,14 +42,7 @@ M.PATCH_WL = 300    -- metres: wavelength of the broad patches where the walls a
 
 function M.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win, debris)
 	if not strength or strength <= 0 or not mask then return end
-	local wc, hc, cellC = g.w, g.h, g.cell
-	local function coarse(arr, x, y)
-		local fx, fy = x / cellC, y / cellC
-		local ic, jc = min(floor(fx), wc - 2), min(floor(fy), hc - 2)
-		local tx, ty = min(1, fx - ic), min(1, fy - jc)
-		local k = jc * wc + ic + 1
-		return (arr[k] * (1 - tx) + arr[k + 1] * tx) * (1 - ty) + (arr[k + wc] * (1 - tx) + arr[k + wc + 1] * tx) * ty
-	end
+	local coarse = grid.coarseReader(g)
 	-- the lattice: one random value per node, -1 .. 1
 	local P, SP = M.PERIOD, M.SPACING
 	local L = {}

@@ -48,14 +48,7 @@ M.GAP = -0.1        -- ... where a noise along it is above this (about 60 % of i
 
 function M.run(H, Wf, Hf, mask, g, strength, seed, ctx, debris)
 	if not strength or strength <= 0 or not mask then return end
-	local wc, hc, cellC = g.w, g.h, g.cell
-	local function coarse(arr, x, y)
-		local fx, fy = x / cellC, y / cellC
-		local ic, jc = min(floor(fx), wc - 2), min(floor(fy), hc - 2)
-		local tx, ty = min(1, fx - ic), min(1, fy - jc)
-		local k = jc * wc + ic + 1
-		return (arr[k] * (1 - tx) + arr[k + 1] * tx) * (1 - ty) + (arr[k + wc] * (1 - tx) + arr[k + wc + 1] * tx) * ty
-	end
+	local coarse = grid.coarseReader(g)
 	local rng = noise.rng(noise.derive(seed, "joints"))
 	local a1 = rng:next() * pi
 	local a2 = a1 + (rng:range(70, 110)) * pi / 180

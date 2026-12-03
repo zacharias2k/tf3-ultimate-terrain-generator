@@ -62,7 +62,6 @@ local smoothstep = grid.smoothstep
 function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris, fine)
 	local strength = (settings.tune and settings.tune.rockErosion) or 1
 	if strength <= 0 or not mask or not Kc then return end
-	local wc, hc, cellC = g.w, g.h, g.cell
 	local C, T, MG = fine and M.FINE_CELL or M.CELL, M.TILE, M.MARGIN
 	local R = C / 4 -- 4 m nodes per cell
 	local nT = (T + 2 * MG) / C -- cells per tile side
@@ -71,13 +70,7 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris, fine)
 	local sn = SP > 0 and noise.perlin(noise.derive(seed, "speckles"))
 	local wi0, wi1, wj0, wj1 = 0, Wf - 1, 0, Hf - 1
 	if win then wi0, wi1, wj0, wj1 = win[1], win[2], win[3], win[4] end
-	local function coarse(arr, x, y)
-		local fx, fy = x / cellC, y / cellC
-		local ic, jc = min(floor(fx), wc - 2), min(floor(fy), hc - 2)
-		local tx, ty = min(1, fx - ic), min(1, fy - jc)
-		local k = jc * wc + ic + 1
-		return (arr[k] * (1 - tx) + arr[k + 1] * tx) * (1 - ty) + (arr[k + wc] * (1 - tx) + arr[k + wc + 1] * tx) * ty
-	end
+	local coarse = grid.coarseReader(g)
 	local function hAt(x, y) -- 4 m height, average of the R x R block at (x, y)
 		local i0, j0 = floor(x / 4), floor(y / 4)
 		local s, c = 0, 0

@@ -130,6 +130,18 @@ function M.sample(a, w, h, cell, x, y)
 	return v0 + ty * (v1 - v0)
 end
 
+-- a bilinear reader of arrays on the coarse grid g ({ w, h, cell }) at metres x, y (>= 0; clamped at the far edge)
+function M.coarseReader(g)
+	local wc, hc, cellC = g.w, g.h, g.cell
+	return function(arr, x, y)
+		local fx, fy = x / cellC, y / cellC
+		local ic, jc = min(floor(fx), wc - 2), min(floor(fy), hc - 2)
+		local tx, ty = min(1, fx - ic), min(1, fy - jc)
+		local k = jc * wc + ic + 1
+		return (arr[k] * (1 - tx) + arr[k + 1] * tx) * (1 - ty) + (arr[k + wc] * (1 - tx) + arr[k + wc + 1] * tx) * ty
+	end
+end
+
 function M.bilerp(a, w, k, tx, ty)
 	return (a[k] * (1 - tx) + a[k + 1] * tx) * (1 - ty) + (a[k + w] * (1 - tx) + a[k + w + 1] * tx) * ty
 end
