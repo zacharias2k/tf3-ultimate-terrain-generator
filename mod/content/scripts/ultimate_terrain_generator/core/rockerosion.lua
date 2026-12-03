@@ -92,6 +92,7 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris, fine)
 	local DY = { 0, 0, 1, -1, 1, -1, 1, -1 }
 	local DL = { 1, 1, 1, 1, 1.41421356, 1.41421356, 1.41421356, 1.41421356 }
 	local INV, WT, NB = {}, {}, {}
+	local OFF = {}
 	for d = 1, 8 do INV[d] = 1 / (DL[d] * C); WT[d], NB[d] = 0, 0 end
 	local mapW, mapH = (Wf - 1) * 4, (Hf - 1) * 4
 	local tx0, tx1, ty0, ty1 = 0, floor(mapW / T), 0, floor(mapH / T)
@@ -99,6 +100,7 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris, fine)
 		tx0, tx1 = floor(win[1] * 4 / T), floor(win[2] * 4 / T)
 		ty0, ty1 = floor(win[3] * 4 / T), floor(win[4] * 4 / T)
 	end
+	for d = 1, 8 do OFF[d] = DY[d] * nT + DX[d] end
 	local tiles = 0
 	for ty = ty0, ty1 do
 		for tx = tx0, tx1 do
@@ -169,9 +171,9 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris, fine)
 							local jv = fine and 0 or 1 - abs(jn(x / M.JOINT_WL, y / M.JOINT_WL)) -- (fine: the runnels are its lines)
 							jv = jv * jv * jv * jv
 							-- fades in over a margin's width inside the fixed border (tiles join without seams)
-							S[k] = max(0.05, min(1.5, (1 - kh) + M.JOINT * jv)) * smoothstep(0.3, 0.8, coarse(mask, x, y))
-								* smoothstep(MG, 2 * MG, edge)
-							if fine then fineS[k] = M.FINE_SOFT * smoothstep(0.3, 0.8, coarse(mask, x, y)) * smoothstep(MG, 2 * MG, edge) end
+							local mw = smoothstep(0.3, 0.8, coarse(mask, x, y)) * smoothstep(MG, 2 * MG, edge)
+							S[k] = max(0.05, min(1.5, (1 - kh) + M.JOINT * jv)) * mw
+							if fine then fineS[k] = M.FINE_SOFT * mw end
 						else
 							S[k] = 0
 						end
@@ -180,14 +182,19 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris, fine)
 				-- passes
 				local order = {}
 				for k = 1, n do if not active or active[k] then order[#order + 1] = k end end
-				local function byHeight(a, b) return Z[a] > Z[b] end
 				local iter = fine and M.FINE_ITER or M.ITER
 				local Kw = (fine and M.FINE_K or M.K) * strength * 40 / M.ITER -- the same total wear with fewer passes
 				local FE = M.FLOW_EXP
 				local recv, rslope = {}, {}
 				local cut = {} -- (fine: metres taken per cell so far)
 				for it = 1, iter do
-					if it == 1 then table.sort(order, byHeight) end -- once: the order barely changes over the passes
+					if it == 1 then -- once: the order barely changes over the passes
+						-- (sorted as plain numbers, much faster than with a comparison function: the height to a micrometre
+						--  and the cell packed into one number, highest first)
+						for q = 1, #order do local k = order[q]; order[q] = floor(-max(Z[k], -99999) * 1048576) * 65536 + k end
+						table.sort(order)
+						for q = 1, #order do order[q] = order[q] % 65536 end
+					end
 					for k = 1, n do A[k] = 1 end
 					-- water: highest first, split to lower neighbours by drop^FLOW_EXP; remember the steepest receiver
 					for q = 1, #order do
@@ -195,12 +202,12 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris, fine)
 						local z = Z[k]
 						if z > -1e8 then
 							local ci, cj = (k - 1) % nT, floor((k - 1) / nT)
+							local inner = ci > 0 and cj > 0 and ci < nT - 1 and cj < nT - 1
 							local wsum, best, bs = 0, 0, 0
 							for d = 1, 8 do
 								WT[d] = 0
-								local ii, jj = ci + DX[d], cj + DY[d]
-								if ii >= 0 and ii < nT and jj >= 0 and jj < nT then
-									local kk = jj * nT + ii + 1
+								if inner or (ci + DX[d] >= 0 and ci + DX[d] < nT and cj + DY[d] >= 0 and cj + DY[d] < nT) then
+									local kk = k + OFF[d]
 									local zz = Z[kk]
 									local dz = (z - zz) * INV[d]
 									if dz > 0 and zz > -1e8 then
@@ -238,13 +245,17 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris, fine)
 									local gl = sqrt(gx * gx + gy * gy)
 									if gl > 0 then
 										local ax, ay = -gy / gl * r, gx / gl * r
-										local function at(fx, fy)
-											local ix, iy = floor(fx), floor(fy)
-											local tx, ty = fx - ix, fy - iy
-											local q = iy * nT + ix + 1
-											return (Z[q] * (1 - tx) + Z[q + 1] * tx) * (1 - ty) + (Z[q + nT] * (1 - tx) + Z[q + nT + 1] * tx) * ty
-										end
-										local m = (at(ci + ax, cj + ay) + at(ci - ax, cj - ay)) / 2 - Z[k]
+										local fx, fy = ci + ax, cj + ay
+										local ix, iy = floor(fx), floor(fy)
+										local tx, ty = fx - ix, fy - iy
+										local q = iy * nT + ix + 1
+										local m1 = (Z[q] * (1 - tx) + Z[q + 1] * tx) * (1 - ty) + (Z[q + nT] * (1 - tx) + Z[q + nT + 1] * tx) * ty
+										fx, fy = ci - ax, cj - ay
+										ix, iy = floor(fx), floor(fy)
+										tx, ty = fx - ix, fy - iy
+										q = iy * nT + ix + 1
+										local m2 = (Z[q] * (1 - tx) + Z[q + 1] * tx) * (1 - ty) + (Z[q + nT] * (1 - tx) + Z[q + nT + 1] * tx) * ty
+										local m = (m1 + m2) / 2 - Z[k]
 										-- in a runnel, or where enough water has gathered (it runs on below the runnel's end)
 										local ch = max(min(1, max(0, m / M.FINE_CHANNEL)), min(1, sqrt(A[k]) / M.FINE_FLOW))
 										dz = Kw * sqrt(A[k]) * gl * max(S[k], fineS[k] or 0) * ch
