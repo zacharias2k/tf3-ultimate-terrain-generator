@@ -25,6 +25,9 @@ local M = {}
 local floor, sqrt, max, min = math.floor, math.sqrt, math.max, math.min
 local bilerp, smoothstep = grid.bilerp, grid.smoothstep
 
+-- the 4 m nodes of coarse cell c (cells of f nodes; the last of the n - 1 cells runs on to the end, N nodes)
+local function span(c, n, f, N) return c * f, (c == n - 2) and N - 1 or c * f + f - 1 end
+
 M.CELL = 32         -- metres: drainage grid (and the troughs')
 M.KEEP_DETAIL = 0.08 -- share of the rock detail kept where the ice ground
 M.POLISH = { 0.5, 8 } -- metres the ice lowered: from the first the detail is ground off, fully from the second
@@ -221,22 +224,24 @@ function M.run(H, Wf, Hf, strength, seed, ctx)
 	local any = false
 	for k = 1, n do tr[k] = min(0, Hc[k] - Fz[k]); if tr[k] < -0.5 then any = true end end
 	if any then
-		for j = 0, Hf - 1 do
-			local fy = j / f
-			local jy = min(h - 2, floor(fy))
-			local ty = fy - jy
-			local row = j * Wf + 1
-			for i = 0, Wf - 1 do
-				local fx = i / f
-				local ix = min(w - 2, floor(fx))
-				local tx = fx - ix
+		-- (cell by cell: only the cells with a cut corner)
+		for jy = 0, h - 2 do
+			local ja, jb = span(jy, h, f, Hf)
+			for ix = 0, w - 2 do
 				local k = jy * w + ix + 1
-				local q = row + i
-				local d = (tr[k] < -0.05 or tr[k + 1] < -0.05 or tr[k + w] < -0.05 or tr[k + w + 1] < -0.05)
-					and bilerp(tr, w, k, tx, ty) or 0
-				if d < -0.05 and H[q] > 0.5 then
-					if not H0[q] then H0[q] = H[q] end
-					H[q] = max(min(H[q], M.KEEP), H[q] + d)
+				if tr[k] < -0.05 or tr[k + 1] < -0.05 or tr[k + w] < -0.05 or tr[k + w + 1] < -0.05 then
+					local ia, ib = span(ix, w, f, Wf)
+					for j = ja, jb do
+						local ty, row = j / f - jy, j * Wf + 1
+						for i = ia, ib do
+							local q = row + i
+							local d = bilerp(tr, w, k, i / f - ix, ty)
+							if d < -0.05 and H[q] > 0.5 then
+								if not H0[q] then H0[q] = H[q] end
+								H[q] = max(min(H[q], M.KEEP), H[q] + d)
+							end
+						end
+					end
 				end
 			end
 		end
@@ -350,24 +355,28 @@ function M.run(H, Wf, Hf, strength, seed, ctx)
 				end
 			end
 			-- onto the 4 m nodes: the carving bilinear, never below the cirque's floor
-			for j = max(0, bj0 * fc), min(Hf - 1, (bj1 + 1) * fc) do
-				local fy = j / fc
-				local jy = min(hc - 2, floor(fy))
-				local ty = fy - jy
-				for i = max(0, bi0 * fc), min(Wf - 1, (bi1 + 1) * fc) do
-					local fx = i / fc
-					local ix = min(wc - 2, floor(fx))
+			local jlo, jhi = max(0, bj0 * fc), min(Hf - 1, (bj1 + 1) * fc)
+			local ilo, ihi = max(0, bi0 * fc), min(Wf - 1, (bi1 + 1) * fc)
+			for jy = min(hc - 2, floor(jlo / fc)), min(hc - 2, floor(jhi / fc)) do
+				local ja, jb = span(jy, hc, fc, Hf)
+				for ix = min(wc - 2, floor(ilo / fc)), min(wc - 2, floor(ihi / fc)) do
 					local kc = jy * wc + ix + 1
 					if D[kc] or D[kc + 1] or D[kc + wc] or D[kc + wc + 1] then
-						local tx = fx - ix
-						local dz = (((D[kc] or 0) * (1 - tx) + (D[kc + 1] or 0) * tx) * (1 - ty)
-							+ ((D[kc + wc] or 0) * (1 - tx) + (D[kc + wc + 1] or 0) * tx) * ty)
+						local ia, ib = span(ix, wc, fc, Wf)
+						local d00, d10, d01, d11 = D[kc] or 0, D[kc + 1] or 0, D[kc + wc] or 0, D[kc + wc + 1] or 0
 						local fz = max(FZ[kc] or -1e9, FZ[kc + 1] or -1e9, FZ[kc + wc] or -1e9, FZ[kc + wc + 1] or -1e9)
-						local k = j * Wf + i + 1
-						dz = min(dz, max(0, H[k] - fz))
-						if dz > 0.01 and H[k] > 0.5 then
-							if not H0[k] then H0[k] = H[k] end
-							H[k] = max(min(H[k], M.KEEP), H[k] - dz)
+						for j = max(jlo, ja), min(jhi, jb) do
+							local ty = j / fc - jy
+							for i = max(ilo, ia), min(ihi, ib) do
+								local tx = i / fc - ix
+								local dz = ((d00 * (1 - tx) + d10 * tx) * (1 - ty) + (d01 * (1 - tx) + d11 * tx) * ty)
+								local k = j * Wf + i + 1
+								dz = min(dz, max(0, H[k] - fz))
+								if dz > 0.01 and H[k] > 0.5 then
+									if not H0[k] then H0[k] = H[k] end
+									H[k] = max(min(H[k], M.KEEP), H[k] - dz)
+								end
+							end
 						end
 					end
 				end
