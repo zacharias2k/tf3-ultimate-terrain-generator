@@ -211,7 +211,8 @@ function M.run(settings, map, hooks)
 			runnels.run(H, Wf, Hf, lf.strata, shape.K, g, s.tune.runnels, s.seed, ctx, nil, debris)
 			-- fine erosion: the water catches in the runnels and cuts the ones that gather most
 			ctx.note("Cutting the runnels")
-			rockerosion.run(H, Wf, Hf, lf.strata, shape.K, g, s, s.seed, ctx, nil, debris, true)
+			-- TEST (native-erosion): the fine stage is left to the game's erosion_map in the finishing pass
+			-- rockerosion.run(H, Wf, Hf, lf.strata, shape.K, g, s, s.seed, ctx, nil, debris, true)
 		end
 	end
 	-- ice age (cirques.lua: troughs and cirques) on the finished rock, before the scree; switch tune.cirques

@@ -144,7 +144,7 @@ return {
 			layerType = "erosion_map",
 			name = "utg native erosion",
 			params = {
-				numIterations = 2000000,
+				numIterations = 8000000,
 				inertia = 0.05,
 				sedimentCapacity = 4,
 				depositSpeed = 0.3,
