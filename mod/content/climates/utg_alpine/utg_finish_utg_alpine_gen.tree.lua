@@ -130,6 +130,42 @@ return {
 	},
 	nodes = {
 		{
+			color = { 0.9, 0.3, 0.1, 0.9, },
+			inputs = {
+				height = {
+					key = "out",
+					nodeName = "Heightmap Input #1",
+				},
+			},
+			layerType = "erosion_map",
+			name = "utg native erosion",
+			params = {
+				numIterations = 2000000,
+				inertia = 0.05,
+				sedimentCapacity = 4,
+				depositSpeed = 0.3,
+				erodeSpeed = 0.3,
+				evaporateSpeed = 0.01,
+				gravity = 4,
+				dropletLifetime = 30,
+				initialWaterVolume = 1,
+			},
+			position = { -0.150, -0.190, },
+		},
+		{
+			color = { 0.87451, 0.101169, 0.866454, 0.6, },
+			inputs = {
+				in1 = {
+					key = "out",
+					nodeName = "utg native erosion",
+				},
+			},
+			layerType = "height_map_output",
+			name = "utg heightmap output",
+			params = { },
+			position = { -0.130, -0.190, },
+		},
+		{
 			color = { 0.01, 0.1, 0.2, 0.6, },
 			inputs = {
 				in1 = {
