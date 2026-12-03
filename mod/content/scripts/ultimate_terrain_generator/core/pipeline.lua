@@ -198,16 +198,17 @@ function M.run(settings, map, hooks)
 	local H = detail.upsample(lf.h, g, Wf, Hf, lf.kind, s, shape.preset, s.seed, ctx, lf.rough, lf.steps, lf.K, nil, lf.strata, lf.strataSl, shape.phi)
 	-- the rock weathers coarse (erosion, 16 m) then fine (joints, runnels); then the ice age grinds the floors; then
 	-- rockfall and sediment after the ice
+	local debris = {} -- (the rock the weathering takes, per 4 m node: it becomes scree)
 	if lf.strata then
 		ctx.note("Weathering the rock")
-		rockerosion.run(H, Wf, Hf, lf.strata, shape.K, g, s, s.seed, ctx)
+		rockerosion.run(H, Wf, Hf, lf.strata, shape.K, g, s, s.seed, ctx, nil, debris)
 		if s.tune.joints > 0 then
 			ctx.note("Cracking the walls along their joints")
-			joints.run(H, Wf, Hf, lf.strata, g, 2 * s.tune.joints * s.tune.strata, s.seed, ctx) -- Rock beds 100 %: joints x 2
+			joints.run(H, Wf, Hf, lf.strata, g, 2 * s.tune.joints * s.tune.strata, s.seed, ctx, debris) -- Rock beds 100 %: joints x 2
 		end
 		if s.tune.runnels > 0 then
 			ctx.note("Fluting the rock walls")
-			runnels.run(H, Wf, Hf, lf.strata, shape.K, g, s.tune.runnels, s.seed, ctx)
+			runnels.run(H, Wf, Hf, lf.strata, shape.K, g, s.tune.runnels, s.seed, ctx, nil, debris)
 		end
 	end
 	-- ice age (cirques.lua: troughs and cirques) on the finished rock, before the scree; switch tune.cirques
@@ -218,7 +219,7 @@ function M.run(settings, map, hooks)
 	end
 	ctx.note("Piling up the scree")
 	-- rockfall (walls retreat; part of the rock erosion) feeds the scree; the Scree slider is the share that stays
-	scree.run(H, Wf, Hf, s.tune.talus, ctx, shape.K, g, lf.strata and s.tune.rockErosion > 0, lf.strata)
+	scree.run(H, Wf, Hf, s.tune.talus, ctx, shape.K, g, lf.strata and s.tune.rockErosion > 0, lf.strata, debris)
 	stage("detail")
 	ctx.note("Cutting the river beds")
 	detail.carve(H, Wf, Hf, paths, ctx)

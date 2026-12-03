@@ -20,7 +20,8 @@ HOW
   Softness: 1 - hardness (geology), plus a pattern of joints (thin weak lines) that the couloirs follow.
 
 USE (pipeline, after detail.upsample, before detail.talus)
-  rockerosion.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win)
+  rockerosion.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris)   -- debris: the 4 m nodes' eroded metres
+                                                                              -- (for scree.lua), added to
 ]]
 
 local grid = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/grid.lua"
@@ -49,7 +50,7 @@ M.SPECK_WL = { 90, 40 } -- down at full folding (10 events: x 2.5 / 2.5 ... 4 ev
 local smoothstep = grid.smoothstep
 
 -- H: 4 m heights (flat, Wf x Hf), mask/Kc: coarse arrays (g.w x g.h), win: optional window { i0, i1, j0, j1 } (4 m)
-function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win)
+function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris)
 	local strength = (settings.tune and settings.tune.rockErosion) or 1
 	if strength <= 0 or not mask or not Kc then return end
 	local wc, hc, cellC = g.w, g.h, g.cell
@@ -265,6 +266,7 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win)
 											local d = (d00 * (1 - fx) + d10 * fx) * (1 - fy) + (d01 * (1 - fx) + d11 * fx) * fy
 											-- fade at the tile margin (cells there are fixed, the change goes to 0 anyway)
 											H[row + i] = H[row + i] + d
+											if debris and d < 0 then debris[row + i] = (debris[row + i] or 0) - d end
 										end
 									end
 								end

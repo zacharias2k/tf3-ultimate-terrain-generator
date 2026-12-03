@@ -46,7 +46,7 @@ M.WAVE_WL = 400     -- ... over this wavelength
 M.GAP_WL = 500      -- metres: a joint shows in pieces about this long ...
 M.GAP = -0.1        -- ... where a noise along it is above this (about 60 % of its length)
 
-function M.run(H, Wf, Hf, mask, g, strength, seed, ctx)
+function M.run(H, Wf, Hf, mask, g, strength, seed, ctx, debris)
 	if not strength or strength <= 0 or not mask then return end
 	local wc, hc, cellC = g.w, g.h, g.cell
 	local function coarse(arr, x, y)
@@ -165,6 +165,7 @@ function M.run(H, Wf, Hf, mask, g, strength, seed, ctx)
 					+ ((C8[kc + w8] or 0) * (1 - tx) + (C8[kc + w8 + 1] or 0) * tx) * ty
 				local k = j * Wf + i + 1
 				H[k] = H[k] - c
+				if debris then debris[k] = (debris[k] or 0) + c end
 			end
 		end
 	end

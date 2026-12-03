@@ -15,7 +15,8 @@ HOW (CELL metre grid, the mean of the 4 m nodes)
   never rises above where it came from. The change (walls lowered, scree raised) is added to the 4 m heights
   (bilinear).
 USE
-  scree.run(H, Wf, Hf, strength, ctx, Kc, g, rockfall)   -- rockfall false and strength 0: returns at once
+  scree.run(H, Wf, Hf, strength, ctx, Kc, g, rockfall, mask, debris)   -- debris: metres eroded per 4 m node
+  (rock erosion, joints, runnels): it rolls off as scree too
 ]]
 
 local grid = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/grid.lua"
@@ -30,9 +31,9 @@ M.RETREAT = 0.15    -- share of the excess over the critical slope that breaks o
 M.REPOSE = 0.65     -- m/m: angle of repose (33 degrees)
 M.MAX_STEPS = 400   -- cells a packet may roll
 
-function M.run(H, Wf, Hf, strength, ctx, Kc, g, rockfall, mask)
+function M.run(H, Wf, Hf, strength, ctx, Kc, g, rockfall, mask, debris)
 	strength = strength or 0
-	if not rockfall and strength <= 0 then return end
+	if not rockfall and strength <= 0 and not debris then return end
 	local f = floor(M.CELL / 4)
 	local w, h = floor((Wf - 1) / f) + 1, floor((Hf - 1) / f) + 1
 	local n = w * h
@@ -77,6 +78,19 @@ function M.run(H, Wf, Hf, strength, ctx, Kc, g, rockfall, mask)
 			end
 		end
 		for _, s in ipairs(src) do Z[s.k] = Z[s.k] - s.e; s.v = s.e * strength end
+	end
+	-- the rock that erosion, joints and runnels took (debris, metres per 4 m node): per cell, a packet from there
+	if debris and strength > 0 then
+		local V = {}
+		for k, v in pairs(debris) do
+			local i, j = (k - 1) % Wf, floor((k - 1) / Wf)
+			local kc = min(h - 1, floor(j / f)) * w + min(w - 1, floor(i / f)) + 1
+			V[kc] = (V[kc] or 0) + v
+		end
+		for kc, v in pairs(V) do
+			local e = v / (f * f)
+			if e > 0.01 then src[#src + 1] = { k = kc, z = Z[kc], v = e * strength } end
+		end
 	end
 	table.sort(src, function(a, b) return a.z > b.z or (a.z == b.z and a.k < b.k) end)
 	local repose = M.REPOSE

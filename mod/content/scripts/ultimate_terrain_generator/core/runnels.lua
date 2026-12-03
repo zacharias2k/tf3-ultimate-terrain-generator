@@ -40,7 +40,7 @@ M.STEP_W = 0.6      -- the runnel floor and its sides: |streak value| below this
 M.PATCH_WL = 300    -- metres: wavelength of the broad patches where the walls are fluted strongly or hardly at all
 
 
-function M.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win)
+function M.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win, debris)
 	if not strength or strength <= 0 or not mask then return end
 	local wc, hc, cellC = g.w, g.h, g.cell
 	local function coarse(arr, x, y)
@@ -138,7 +138,10 @@ function M.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win)
 		end
 		if ctx and ctx.progress and (j - j0) % 256 == 0 then ctx.progress((j - j0) / rows) end
 	end
-	for k, d in pairs(dH) do H[k] = H[k] + d end
+	for k, d in pairs(dH) do
+		H[k] = H[k] + d
+		if debris then debris[k] = (debris[k] or 0) - d end -- (the rock goes to the scree)
+	end
 end
 
 return M
