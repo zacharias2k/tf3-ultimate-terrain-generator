@@ -51,7 +51,7 @@ function M.run(H, Wf, Hf, strength, ctx, Kc, g, rockfall, mask, debris)
 	end
 	local Z0 = {}
 	for k = 1, n do Z0[k] = Z[k] end
-	local DI, DJ = { -1, 0, 1, -1, 1, -1, 0, 1 }, { -1, -1, -1, 0, 0, 1, 1, 1 }
+	local DI, DJ = grid.DI, grid.DJ
 	local DD = {}
 	for d = 1, 8 do DD[d] = (DI[d] ~= 0 and DJ[d] ~= 0) and C * 1.41421356 or C end
 	-- rockfall: cells steeper than their rock holds to the lowest neighbour lose RETREAT of the excess; the scree

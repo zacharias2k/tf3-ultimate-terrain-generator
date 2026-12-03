@@ -16,6 +16,8 @@ USE
   sediment.run(H, Wf, Hf, strength, ctx, scree)   -- strength 0: returns at once; scree: the Scree slider
 ]]
 
+local grid = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/grid.lua"
+
 local M = {}
 local floor, max, min = math.floor, math.max, math.min
 
@@ -51,7 +53,7 @@ function M.run(H, Wf, Hf, strength, ctx, scree)
 	end
 	seen = nil
 	-- 2. basins: each node's way down ends in a pit (its basin: the pit's node) or runs away (0)
-	local DI, DJ = { -1, 0, 1, -1, 1, -1, 0, 1 }, { -1, -1, -1, 0, 0, 1, 1, 1 }
+	local DI, DJ = grid.DI, grid.DJ
 	local lab, path = {}, {}
 	for j = 0, Hf - 1 do
 		for i = 0, Wf - 1 do

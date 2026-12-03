@@ -19,10 +19,11 @@ USE
 
 local grid = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/grid.lua"
 local noise = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/noise.lua"
+local hydrology = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/hydrology.lua"
 
 local M = {}
 local floor, sqrt, max, min = math.floor, math.sqrt, math.max, math.min
-local bilerp, heapPush, heapPop, smoothstep = grid.bilerp, grid.heapPush, grid.heapPop, grid.smoothstep
+local bilerp, smoothstep = grid.bilerp, grid.smoothstep
 
 M.CELL = 32         -- metres: drainage grid (and the troughs')
 M.KEEP_DETAIL = 0.08 -- share of the rock detail kept where the ice ground
@@ -196,33 +197,14 @@ function M.run(H, Wf, Hf, strength, seed, ctx)
 	local floorLine = max(ela - M.HEAD_BELOW * (top - ela), M.MIN_HIGH * top)
 
 	-- 1. drainage: priority flood from the map edge and the water; snow area down it
-	local Fz, recv, done, order = {}, {}, {}, {}
-	local hk, hv = {}, {}
+	local sea, outlets = {}, {}
 	for k = 1, n do
 		local i, j = (k - 1) % w, floor((k - 1) / w)
-		if not land(k) or i == 0 or j == 0 or i == w - 1 or j == h - 1 then
-			done[k] = true; Fz[k] = G[k]; recv[k] = 0; heapPush(hk, hv, G[k], k)
-		end
+		sea[k] = not land(k)
+		if not sea[k] and (i == 0 or j == 0 or i == w - 1 or j == h - 1) then outlets[#outlets + 1] = k end
 	end
-	local DI, DJ = { -1, 0, 1, -1, 1, -1, 0, 1 }, { -1, -1, -1, 0, 0, 1, 1, 1 }
-	while #hk > 0 do
-		local z, c = heapPop(hk, hv)
-		order[#order + 1] = c
-		local ci, cj = (c - 1) % w, floor((c - 1) / w)
-		for d = 1, 8 do
-			local ni, nj = ci + DI[d], cj + DJ[d]
-			if ni >= 0 and nj >= 0 and ni < w and nj < h then
-				local nk = nj * w + ni + 1
-				if not done[nk] then
-					done[nk] = true
-					Fz[nk] = max(G[nk], z + 0.001)
-					recv[nk] = c
-					heapPush(hk, hv, Fz[nk], nk)
-				end
-			end
-		end
-		if ctx and ctx.tick and #order % 65536 == 0 then ctx.tick() end
-	end
+	local fl = hydrology.flood(G, { w = w, h = h }, sea, outlets, ctx)
+	local Fz, recv, order = fl.filled, fl.recv, fl.order
 	local A = {}
 	for k = 1, n do A[k] = (land(k) and G[k] > ela) and C * C or 0 end
 	for q = #order, 1, -1 do
@@ -233,8 +215,8 @@ function M.run(H, Wf, Hf, strength, seed, ctx)
 
 	-- 2. troughs, carved on the filled surface (no pit deepened), applied to the 4 m heights as a lowering
 	local tr, H0 = {}, {} -- H0: the 4 m heights before the ice (lowered nodes only)
-	local Hc, sea, water, chan = {}, {}, {}, {}
-	for k = 1, n do Hc[k] = Fz[k]; sea[k] = not land(k); water[k] = false; chan[k] = land(k) end
+	local Hc, water, chan = {}, {}, {}
+	for k = 1, n do Hc[k] = Fz[k]; water[k] = false; chan[k] = land(k) end
 	troughs(Hc, { w = w, h = h, cell = C }, sea, water, chan, order, recv, strength, ctx)
 	local any = false
 	for k = 1, n do tr[k] = min(0, Hc[k] - Fz[k]); if tr[k] < -0.5 then any = true end end

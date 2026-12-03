@@ -30,6 +30,7 @@ local noise = require "ultimate_terrain_generator::/scripts/ultimate_terrain_gen
 local M = {}
 
 local floor, sqrt, max, min, abs = math.floor, math.sqrt, math.max, math.min, math.abs
+local heapPush, heapPop = grid.heapPush, grid.heapPop
 
 M.TILE = 512        -- metres: tile interior
 M.MARGIN = 64       -- metres: fixed border around each tile (blended out)
@@ -261,39 +262,13 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris, fine)
 				-- no hollows (puddles): priority flood from the fixed border, every free cell at least a little above the
 				-- cell it was reached from
 				if not fine then -- (the fine stage: the sediment fills its few hollows)
-					local heap, hn, done = {}, 0, {}
-					local function push(k)
-						hn = hn + 1
-						local i = hn
-						heap[i] = k
-						while i > 1 do
-							local p = floor(i / 2)
-							if Z[heap[p]] <= Z[heap[i]] then break end
-							heap[p], heap[i] = heap[i], heap[p]
-							i = p
-						end
-					end
-					local function pop()
-						local top = heap[1]
-						heap[1] = heap[hn]
-						heap[hn] = nil
-						hn = hn - 1
-						local i = 1
-						while true do
-							local l, r, m = 2 * i, 2 * i + 1, i
-							if l <= hn and Z[heap[l]] < Z[heap[m]] then m = l end
-							if r <= hn and Z[heap[r]] < Z[heap[m]] then m = r end
-							if m == i then break end
-							heap[m], heap[i] = heap[i], heap[m]
-							i = m
-						end
-						return top
-					end
+					local hk, hv, done = {}, {}, {}
+					local function push(k) heapPush(hk, hv, Z[k], k) end
 					for k = 1, n do
 						if fixed[k] or Z[k] <= -1e8 then done[k] = true; if Z[k] > -1e8 then push(k) end end
 					end
-					while hn > 0 do
-						local k = pop()
+					while #hk > 0 do
+						local _, k = heapPop(hk, hv)
 						local ci, cj = (k - 1) % nT, floor((k - 1) / nT)
 						for d = 1, 8 do
 							local ii, jj = ci + DX[d], cj + DY[d]

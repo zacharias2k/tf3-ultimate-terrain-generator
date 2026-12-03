@@ -31,6 +31,9 @@ local M = {}
 
 local sqrt, floor, min, max = math.sqrt, math.floor, math.min, math.max
 
+M.DI = { -1, 0, 1, -1, 1, -1, 0, 1 } -- the 8 neighbours: column ...
+M.DJ = { -1, -1, -1, 0, 0, 1, 1, 1 } -- ... and row offsets
+
 function M.new(n, value)
 	local a = {}
 	for k = 1, n do a[k] = value end
