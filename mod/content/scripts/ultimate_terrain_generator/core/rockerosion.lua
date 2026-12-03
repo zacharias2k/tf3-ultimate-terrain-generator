@@ -43,7 +43,9 @@ M.FINE_K = 0.05     -- ... this K ...
 M.FINE_ITER = 3     -- ... this many passes ...
 M.FINE_CHANNEL = 1.5 -- ... and only in a runnel: full where it lies this many metres below the ground ...
 M.FINE_ACROSS = 2.5 -- ... this many cells to either side, across the fall line; at most
-M.FINE_MAX = 20     -- ... this many metres per cell
+M.FINE_MAX = 20     -- ... this many metres per cell. Outside runnels it cuts where sqrt(area in cells) reaches
+M.FINE_FLOW = 12    -- ... this (the water runs on below a runnel's end); hard rock is worn at least FINE_SOFT
+M.FINE_SOFT = 0.5
 M.MASK = 0.5  
 M.TILE_K = 0.62     -- hardness a tile's samples need
 M.TILE_SHARE = 0.5  -- share of a tile's samples on steep hard rock
@@ -114,12 +116,12 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris, fine)
 					if coarse(mask, x, y) >= M.MASK and coarse(Kc, x, y) >= M.TILE_K then hits = hits + 1 end
 				end
 			end
-			local mm = hits / 25 >= M.TILE_SHARE and M.MASK or 0
+			local mm = (hits / 25 >= M.TILE_SHARE or (fine and hits > 0)) and M.MASK or 0 -- (fine: every tile with rock)
 			if mm >= M.MASK then
 				tiles = tiles + 1
 				-- the tile's grid
 				local bx, by = x0 - MG, y0 - MG
-				local Z, Z0, S, A, fixed = {}, {}, {}, {}, {}
+				local Z, Z0, S, A, fixed, fineS = {}, {}, {}, {}, {}, {}
 				local n = nT * nT
 				local ok = true
 				for cj = 0, nT - 1 do
@@ -144,6 +146,7 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris, fine)
 							-- fades in over a margin's width inside the fixed border (tiles join without seams)
 							S[k] = max(0.05, min(1.5, (1 - kh) + M.JOINT * jv)) * smoothstep(0.3, 0.8, coarse(mask, x, y))
 								* smoothstep(MG, 2 * MG, edge)
+							if fine then fineS[k] = M.FINE_SOFT * smoothstep(0.3, 0.8, coarse(mask, x, y)) * smoothstep(MG, 2 * MG, edge) end
 						else
 							S[k] = 0
 						end
@@ -216,7 +219,9 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris, fine)
 											return (Z[q] * (1 - tx) + Z[q + 1] * tx) * (1 - ty) + (Z[q + nT] * (1 - tx) + Z[q + nT + 1] * tx) * ty
 										end
 										local m = (at(ci + ax, cj + ay) + at(ci - ax, cj - ay)) / 2 - Z[k]
-										dz = Kw * sqrt(A[k]) * gl * S[k] * min(1, max(0, m / M.FINE_CHANNEL))
+										-- in a runnel, or where enough water has gathered (it runs on below the runnel's end)
+										local ch = max(min(1, max(0, m / M.FINE_CHANNEL)), min(1, sqrt(A[k]) / M.FINE_FLOW))
+										dz = Kw * sqrt(A[k]) * gl * max(S[k], fineS[k] or 0) * ch
 										dz = min(dz, M.FINE_MAX - (cut[k] or 0))
 										cut[k] = (cut[k] or 0) + max(0, dz)
 									else dz = 0 end
