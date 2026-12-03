@@ -12,8 +12,8 @@ HOW (CELL metre grid, the mean of the 4 m nodes)
   each packet rolls down the steepest way while the ground is steeper than REPOSE; where it is gentler, it is laid down:
   the cell is raised until it stands REPOSE above its lowest neighbour (in a pit: up to that neighbour), the rest rolls
   on. So scree builds aprons at the angle of repose from the wall's foot outwards and fills hollows, and a packet
-  never rises above where it came from. The change (walls lowered, scree raised) is added to the 4 m heights
-  (bilinear).
+  never rises above where it came from. Onto the 4 m heights (bilinear): the walls lowered by the retreat, and where
+  scree lies the ground filled up to the scree's surface (notches under it vanish).
 USE
   scree.run(H, Wf, Hf, strength, ctx, Kc, g, rockfall, mask, debris)   -- debris: metres eroded per 4 m node
   (rock erosion, joints, runnels): it rolls off as scree too
@@ -169,7 +169,12 @@ function M.run(H, Wf, Hf, strength, ctx, Kc, g, rockfall, mask, debris)
 			local tx = max(0, min(1, fx - ix))
 			local k = jy * w + ix + 1
 			local d = grid.bilerp(R, w, k, tx, ty)
-			if d > 0.01 or d < -0.01 then H[row + i] = H[row + i] + d end
+			if d < -0.01 then H[row + i] = H[row + i] + d -- (the wall retreats)
+			elseif d > 0.01 then
+				-- scree fills up to its surface (the cell's mean height plus the scree): notches and runnels under it
+				-- vanish, the scree has a smooth surface of its own
+				H[row + i] = max(H[row + i], grid.bilerp(Z, w, k, tx, ty))
+			end
 		end
 	end
 end
