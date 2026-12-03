@@ -136,6 +136,10 @@ return {
 					key = "out",
 					nodeName = "Heightmap Input #1",
 				},
+				seed = {
+					key = "seed",
+					nodeName = "data_gen #0",
+				},
 			},
 			layerType = "erosion_map",
 			name = "utg native erosion",
