@@ -265,7 +265,13 @@ function M.job(settings, map, hooks)
 				job.stage = name
 				if hooks.stage then hooks.stage(name) end
 			end,
-			note = function(text) job.note, job.progress = text, nil end,
+			note = function(text)
+				-- (the time each step took, in the game's log: "UTG time <step> <seconds>")
+				local now = clock()
+				if job.note then print(string.format("UTG time %-40s %7.1f s", job.note, now - job.noteAt)) end
+				job.note, job.progress, job.noteAt = text, nil, now
+				if now > deadline then coroutine.yield() end -- (the status line shows the new step at once)
+			end,
 			progress = function(share) job.progress = share end,
 			tick = function()
 				if clock() > deadline then coroutine.yield() end
@@ -280,6 +286,7 @@ function M.job(settings, map, hooks)
 			self.done, self.error = true, tostring(res)
 		elseif coroutine.status(co) == "dead" then
 			self.done, self.result = true, res
+			if self.note then print(string.format("UTG time %-40s %7.1f s", self.note, clock() - self.noteAt)) end
 		end
 		return self.done
 	end
