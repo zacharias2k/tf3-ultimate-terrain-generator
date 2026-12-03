@@ -95,41 +95,61 @@ function M.run(H, Wf, Hf, strength, ctx, Kc, g, rockfall, mask, debris)
 	table.sort(src, function(a, b) return a.z > b.z or (a.z == b.z and a.k < b.k) end)
 	local repose = M.REPOSE
 	for q, s in ipairs(src) do
-		local c, vol, top = s.k, s.v, s.z
-		for _ = 1, M.MAX_STEPS do
-			if vol < 0.01 then break end
-			local ci, cj = (c - 1) % w, floor((c - 1) / w)
-			if ci == 0 or cj == 0 or ci == w - 1 or cj == h - 1 or Z[c] < 0.5 then break end
-			-- steepest way down and the lowest neighbour
-			local bd, bs, ld, lz = 0, -math.huge, 0, math.huge
-			for d = 1, 8 do
-				local nk = c + DJ[d] * w + DI[d]
-				local zn = Z[nk]
-				local sl = (Z[c] - zn) / DD[d]
-				if sl > bs then bs, bd = sl, d end
-				if zn < lz then lz, ld = zn, d end
-			end
-			if bs > repose then
-				c = c + DJ[bd] * w + DI[bd] -- rolls on
-			else
-				-- laid down: up to REPOSE above the lowest neighbour (in a pit: up to it), never above where it fell from
-				local cap = (lz >= Z[c]) and (lz + 0.05) or (lz + repose * DD[ld]) -- (a pit: up to just above its rim)
-				cap = min(cap, top - 1)
-				local room = cap - Z[c]
-				if room > 0 then
-					local dz = min(vol, room)
-					Z[c] = Z[c] + dz
-					vol = vol - dz
+		-- a packet rolls down the steepest way; where it is laid down and some is left over, the rest fans out to the
+		-- lower neighbours (by their drop), so scree builds cones, not columns. MAX_STEPS for each part
+		local top = s.z
+		local stack = { s.k, s.v }
+		while #stack > 0 do
+			local vol = stack[#stack]
+			local c = stack[#stack - 1]
+			stack[#stack], stack[#stack - 1] = nil, nil
+			local steps = 0
+			while vol >= 0.01 do
+				steps = steps + 1
+				local ci, cj = (c - 1) % w, floor((c - 1) / w)
+				if ci == 0 or cj == 0 or ci == w - 1 or cj == h - 1 or Z[c] < 0.5 then vol = 0; break end -- (gone)
+				if steps > M.MAX_STEPS then Z[c] = Z[c] + vol; vol = 0; break end -- (stays where it is)
+				-- steepest way down and the lowest neighbour
+				local bd, bs, ld, lz = 0, -math.huge, 0, math.huge
+				for d = 1, 8 do
+					local zn = Z[c + DJ[d] * w + DI[d]]
+					local sl = (Z[c] - zn) / DD[d]
+					if sl > bs then bs, bd = sl, d end
+					if zn < lz then lz, ld = zn, d end
 				end
-				if vol < 0.01 then break end
-				if Z[c] >= top - 1 then Z[c] = Z[c] + vol; vol = 0; break end -- (filled up to where it fell from: the rest stays)
-				c = c + DJ[ld] * w + DI[ld]
+				if bs > repose then
+					c = c + DJ[bd] * w + DI[bd] -- rolls on
+				else
+					-- laid down: up to REPOSE above the lowest neighbour (in a pit: up to it), never above where it fell
+					-- from
+					local cap = (lz >= Z[c]) and (lz + 0.05) or (lz + repose * DD[ld]) -- (a pit: up to just above its rim)
+					cap = min(cap, top - 1)
+					local room = cap - Z[c]
+					if room > 0 then
+						local dz = min(vol, room)
+						Z[c] = Z[c] + dz
+						vol = vol - dz
+					end
+					if vol < 0.01 then break end
+					-- the rest fans out to the lower neighbours (filled up to where it fell from: only those below that)
+					local wsum, wt = 0, {}
+					for d = 1, 8 do
+						local zn = Z[c + DJ[d] * w + DI[d]]
+						local dr = (Z[c] - zn) / DD[d]
+						if dr > 0 and zn < top - 1 then wt[d] = dr; wsum = wsum + dr end
+					end
+					if wsum == 0 and Z[c] >= top - 1 then vol = 0; break -- (nowhere lower to go: the rest is lost)
+					elseif wsum == 0 then c = c + DJ[ld] * w + DI[ld] -- (a pit: on to its lowest rim)
+					else
+						for d, dr in pairs(wt) do
+							local part = vol * dr / wsum
+							if part >= 0.05 then stack[#stack + 1] = c + DJ[d] * w + DI[d]; stack[#stack + 1] = part
+							else Z[c] = Z[c] + part end
+						end
+						vol = 0
+					end
+				end
 			end
-		end
-		-- (a packet still rolling after MAX_STEPS stays where it is; one that left the map or reached water is gone)
-		if vol >= 0.01 and Z[c] >= 0.5 then
-			local ci, cj = (c - 1) % w, floor((c - 1) / w)
-			if ci > 0 and cj > 0 and ci < w - 1 and cj < h - 1 then Z[c] = Z[c] + vol end
 		end
 		if ctx and ctx.tick and q % 20000 == 0 then ctx.tick() end
 	end
