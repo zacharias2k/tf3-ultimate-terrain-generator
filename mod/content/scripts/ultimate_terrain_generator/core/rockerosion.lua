@@ -33,11 +33,11 @@ local floor, sqrt, max, min, abs = math.floor, math.sqrt, math.max, math.min, ma
 
 M.TILE = 512        -- metres: tile interior
 M.MARGIN = 64       -- metres: fixed border around each tile (blended out)
-M.CELL = 8          -- metres: simulation grid
+M.CELL = 16         -- metres: simulation grid
 M.ITER = 6          -- passes (10 until 2026-11-30: 6 give the same picture at 60 % of the time)
 M.RESORT = 4        -- re-sort the cells by height every this many passes
 M.FLOW_EXP = 4      -- flow split: drop^4 (fixed in the code; higher: water keeps to the steepest way)
-M.K = 0.1           -- water erosion per pass: K x sqrt(area in cells) x slope x softness (metres)
+M.K = 0.12          -- water erosion per pass: K x sqrt(area in cells) x slope x softness (metres)
 M.CRIT_HARD = 1.8   -- critical slope of hard rock (61 degrees): steeper walls shed rock
 M.CRIT_SOFT = 0.8   -- ... of soft rock (39 degrees)
 M.MASK = 0.5  
