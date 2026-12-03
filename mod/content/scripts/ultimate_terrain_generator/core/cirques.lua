@@ -6,8 +6,8 @@ WHY
   late, on the 4 m heights. Only lowers. Strength: preset glacier x Glaciers (pipeline); 0 = none.
 HOW
   1. Drainage on a CELL grid (block means of the 4 m heights): pits filled (priority flood), each cell drains to its
-     lowest neighbour; the snow area above the ice-age snow line (glacier.elaShare) gathers down the drainage.
-  2. Troughs: glacier.carve on that grid; the cut applied to the 4 m heights (ground smooth in 4).
+     lowest neighbour; the snow area above the ice-age snow line (TROUGH.ELA) gathers down the drainage.
+  2. Troughs (TROUGH, troughs) on that grid; the cut applied to the 4 m heights (ground smooth in 4).
   3. Cirques at high valley heads and where high valleys join (not inside troughs), sized by the snow area of their
      valley: a horseshoe, round behind and open downhill, carved in GROW_PASSES growing passes, the back wall eating
      back up the slope; ridges (convex at the cirque's scale) stay. Below each, a fading outflow trough.
@@ -19,11 +19,10 @@ USE
 
 local grid = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/grid.lua"
 local noise = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/noise.lua"
-local glacier = require "ultimate_terrain_generator::/scripts/ultimate_terrain_generator/core/glacier.lua"
 
 local M = {}
 local floor, sqrt, max, min = math.floor, math.sqrt, math.max, math.min
-local bilerp, heapPush, heapPop = grid.bilerp, grid.heapPush, grid.heapPop
+local bilerp, heapPush, heapPop, smoothstep = grid.bilerp, grid.heapPush, grid.heapPop, grid.smoothstep
 
 M.CELL = 32         -- metres: drainage grid (and the troughs')
 M.KEEP_DETAIL = 0.08 -- share of the rock detail kept where the ice ground
@@ -55,6 +54,121 @@ M.OUT_W = 0.35      -- ... this x the radius half-wide ...
 M.OUT_D = 0.12      -- ... and this x the radius deep at the outlet (x strength), fading out
 M.KEEP = 5          -- metres: nothing is carved below this (no puddles by the water)
 
+-- the troughs (ice-age glaciers down the drainage): snow gathers above the ice-age snow line and melts below it; the
+-- ice flows down the drainage (order / recv, outlets first). Where enough ice flows, the valley becomes a trough: a flat
+-- floor following the valley's fall, U-shaped walls up to the shoulder. Lowers H in place (never raises).
+local T = {}
+M.TROUGH = T
+T.ELA = 0.85      -- ice-age snow line: height percentile of the land without ice ...
+T.ELA_DROP = 0.2  -- ... lowered by this per unit of strength (the slider is the strength of the ice age)
+T.MELT = 5        -- melting below the snow line: cells of area lost per node at sea level (tongue length)
+T.FLOOR = 650     -- metres: floor half-width for 1 km^2 of net accumulation area (times sqrt) ...
+T.MAX = 1200      -- ... at most
+T.DEPTH = 110     -- metres: ice depth above the floor for 1 km^2 (times sqrt) ...
+T.DMAX = 220      -- ... at most
+T.WALL = 1.0      -- wall slope from the floor's edge ...
+T.SHOULDER = 1.6  -- ... up to this x the ice depth above the floor
+T.REACH = 4       -- the ice reaches this many depths sideways beyond the floor
+T.U = 2.5         -- U shape within the ice: height share u becomes u^U
+T.RELAX = 4       -- smoothing passes of the floor and wall position
+T.FLOW_SMOOTH = 25 -- passes smoothing the floor along the flow (it follows the valley's general fall) ...
+T.MIN_FALL = 0.03 -- ... and it falls at least this down the valley (no flat plates over filled pits)
+T.MIN = 0.6e6     -- m^2: net accumulation area a channel needs to count as a glacier
+
+local function elaShare(strength) return T.ELA - T.ELA_DROP * (strength or 1) end
+
+local function troughs(H, g, sea, water, channel, order, recv, glacier, ctx)
+	local w, h, cell = g.w, g.h, g.cell
+	local n = w * h
+	local function land(k) return not sea[k] and not water[k] end
+	local hmax = -math.huge
+	for k = 1, n do if land(k) then hmax = max(hmax, H[k]) end end
+	local ela = grid.percentile(H, w, h, elaShare(glacier), land)
+	local range = max(hmax - ela, 1)
+	-- net accumulation area down the drainage: gain above the snow line (full from a quarter of the way to the top),
+	-- loss below it growing with the depth under the snow line
+	local Q, area = {}, cell * cell
+	for k = 1, n do Q[k] = 0 end
+	for idx = #order, 1, -1 do
+		local c = order[idx]
+		if not sea[c] then
+			Q[c] = max(0, Q[c] + area * (H[c] > ela and min(1, 4 * (H[c] - ela) / range) or T.MELT * (H[c] - ela) / ela))
+			local r = recv[c]
+			if r > 0 and Q[c] > 0 then Q[r] = Q[r] + Q[c] end
+		end
+	end
+	local seeds = { n = 0, x = {}, y = {}, node = {}, z = {}, off = {}, D = {} }
+	local sid = {}
+	for k = 1, n do
+		if channel[k] and Q[k] >= T.MIN then
+			local id = seeds.n + 1
+			seeds.n, seeds.node[id], seeds.z[id], sid[k] = id, k, H[k], id
+			seeds.x[id], seeds.y[id] = ((k - 1) % w) * cell, floor((k - 1) / w) * cell
+			seeds.off[id] = min(T.MAX, T.FLOOR * sqrt(Q[k] / 1e6)) * glacier -- (floor half-width)
+			seeds.D[id] = min(T.DMAX, T.DEPTH * sqrt(Q[k] / 1e6)) * glacier
+		end
+	end
+	if seeds.n == 0 then return end
+	-- the floor: smoothed along the flow, then falling at least MIN_FALL from the outlets up
+	local down, ups = {}, {}
+	for id = 1, seeds.n do
+		local r = recv[seeds.node[id]]
+		local b = r and r > 0 and sid[r]
+		if b then down[id] = b; ups[b] = ups[b] or {}; ups[b][#ups[b] + 1] = id end
+	end
+	for _ = 1, T.FLOW_SMOOTH do
+		local nz = {}
+		for id = 1, seeds.n do
+			local sum, c = seeds.z[id], 1
+			if down[id] then sum = sum + seeds.z[down[id]]; c = c + 1 end
+			if ups[id] then for _, u in ipairs(ups[id]) do sum = sum + seeds.z[u]; c = c + 1 end end
+			nz[id] = sum / c
+		end
+		seeds.z = nz
+	end
+	for idx = 1, #order do
+		local c = order[idx]
+		local a, r = sid[c], recv[c]
+		local b = r and r > 0 and sid[r]
+		if a and b then
+			local dx, dy = ((c - 1) % w - (r - 1) % w) * cell, (floor((c - 1) / w) - floor((r - 1) / w)) * cell
+			local z = seeds.z[b] + T.MIN_FALL * sqrt(dx * dx + dy * dy)
+			if z > seeds.z[a] then seeds.z[a] = z end
+		end
+	end
+	-- floor height, distance beyond the floor's edge and ice depth from the nearest glacier point, relaxed (the points'
+	-- floor heights held), so there are no steps where the nearest point changes
+	local best, cost = grid.nearestSeed(w, h, cell, seeds, nil, ctx)
+	local Fz, Cw, Dw, fixed = {}, {}, {}, {}
+	for k = 1, n do
+		local s = best[k]
+		Fz[k] = s > 0 and seeds.z[s] or H[k]
+		Cw[k] = s > 0 and max(0, cost[k]) or 1e6
+		Dw[k] = s > 0 and seeds.D[s] or 0
+	end
+	for id = 1, seeds.n do fixed[seeds.node[id]] = true end
+	local function isFixed(k) return fixed[k] end
+	for _ = 1, T.RELAX do
+		grid.blur(Fz, w, h, 2, isFixed, ctx)
+		grid.blur(Cw, w, h, 2, nil, ctx)
+		grid.blur(Dw, w, h, 2, nil, ctx)
+	end
+	-- within the ice (height share u of the depth D) the V becomes a U (u^U); and the ice widens the valley: a flat
+	-- floor out to its edge, walls rising at WALL from there up to the shoulder
+	for k = 1, n do
+		local D = Dw[k]
+		local u = D > 1 and (H[k] - Fz[k]) / D or 2
+		local reach = 1 - smoothstep(0.75, 1, Cw[k] / max(1, T.REACH * D))
+		local T = (u > 0 and u < 1 and reach > 0) and H[k] + reach * (Fz[k] + D * u ^ T.U - H[k]) or H[k]
+		if D > 1 and reach > 0 then
+			local tw = Fz[k] + T.WALL * max(0, Cw[k])
+			local wsh = 1 - smoothstep(0.7 * T.SHOULDER * D, T.SHOULDER * D, H[k] - Fz[k])
+			if tw < T and wsh > 0 then T = T + reach * wsh * (tw - T) end
+		end
+		if land(k) and T < H[k] - 0.01 then H[k] = T end
+	end
+end
+
 function M.run(H, Wf, Hf, strength, seed, ctx)
 	if not strength or strength <= 0 then return end
 	local C = M.CELL
@@ -75,7 +189,7 @@ function M.run(H, Wf, Hf, strength, seed, ctx)
 		end
 	end
 	local function land(k) return G[k] > 0.5 end
-	local ela = grid.percentile(G, w, h, glacier.elaShare(strength), land)
+	local ela = grid.percentile(G, w, h, elaShare(strength), land)
 	local top = -math.huge
 	for k = 1, n do if land(k) then top = max(top, G[k]) end end
 	if top <= ela then return end
@@ -121,7 +235,7 @@ function M.run(H, Wf, Hf, strength, seed, ctx)
 	local tr, H0 = {}, {} -- H0: the 4 m heights before the ice (lowered nodes only)
 	local Hc, sea, water, chan = {}, {}, {}, {}
 	for k = 1, n do Hc[k] = Fz[k]; sea[k] = not land(k); water[k] = false; chan[k] = land(k) end
-	glacier.carve(Hc, { w = w, h = h, cell = C }, sea, water, chan, order, recv, strength, ctx)
+	troughs(Hc, { w = w, h = h, cell = C }, sea, water, chan, order, recv, strength, ctx)
 	local any = false
 	for k = 1, n do tr[k] = min(0, Hc[k] - Fz[k]); if tr[k] < -0.5 then any = true end end
 	if any then
