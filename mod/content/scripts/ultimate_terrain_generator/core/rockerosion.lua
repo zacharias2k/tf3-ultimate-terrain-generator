@@ -191,9 +191,9 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris, fine)
 					if it == 1 then -- once: the order barely changes over the passes
 						-- (sorted as plain numbers, much faster than with a comparison function: the height to a micrometre
 						--  and the cell packed into one number, highest first)
-						for q = 1, #order do local k = order[q]; order[q] = floor(-max(Z[k], -99999) * 1048576) * 65536 + k end
+						for q = 1, #order do local k = order[q]; order[q] = floor(-max(Z[k], -99999) * 524288) * 131072 + k end
 						table.sort(order)
-						for q = 1, #order do order[q] = order[q] % 65536 end
+						for q = 1, #order do order[q] = order[q] % 131072 end
 					end
 					for k = 1, n do A[k] = 1 end
 					-- water: highest first, split to lower neighbours by drop^FLOW_EXP; remember the steepest receiver
