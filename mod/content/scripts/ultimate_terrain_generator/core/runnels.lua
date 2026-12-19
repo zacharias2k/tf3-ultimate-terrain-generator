@@ -40,6 +40,8 @@ M.STEP_W = 0.6      -- the runnel floor and its sides: |streak value| below this
 M.PATCH_WL = 300    -- metres: wavelength of the broad patches where the walls are fluted strongly or hardly at all
 
 
+M.CUT = 1.0 -- metres: a node cut deeper is a runnel (see the return value)
+
 function M.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win, debris)
 	if not strength or strength <= 0 or not mask then return end
 	local coarse = grid.coarseReader(g)
@@ -131,10 +133,13 @@ function M.run(H, Wf, Hf, mask, Kc, g, strength, seed, ctx, win, debris)
 		end
 		if ctx and ctx.progress and (j - j0) % 256 == 0 then ctx.progress((j - j0) / rows) end
 	end
+	local cut = {} -- the nodes of the runnels proper (cut deeper than CUT): the fine erosion works only around them
 	for k, d in pairs(dH) do
 		H[k] = H[k] + d
 		if debris then debris[k] = (debris[k] or 0) - d end -- (the rock goes to the scree)
+		if d < -M.CUT then cut[k] = true end
 	end
+	return cut
 end
 
 return M

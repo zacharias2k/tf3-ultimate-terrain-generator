@@ -208,10 +208,10 @@ function M.run(settings, map, hooks)
 		end
 		if s.tune.runnels > 0 then
 			ctx.note("Fluting the rock walls")
-			runnels.run(H, Wf, Hf, lf.strata, shape.K, g, s.tune.runnels, s.seed, ctx, nil, debris)
+			local cut = runnels.run(H, Wf, Hf, lf.strata, shape.K, g, s.tune.runnels, s.seed, ctx, nil, debris)
 			-- fine erosion: the water catches in the runnels and cuts the ones that gather most
 			ctx.note("Cutting the runnels")
-			rockerosion.run(H, Wf, Hf, lf.strata, shape.K, g, s, s.seed, ctx, nil, debris, true)
+			rockerosion.run(H, Wf, Hf, lf.strata, shape.K, g, s, s.seed, ctx, nil, debris, true, cut)
 		end
 	end
 	-- ice age (cirques.lua: troughs and cirques) on the finished rock, before the scree; switch tune.cirques

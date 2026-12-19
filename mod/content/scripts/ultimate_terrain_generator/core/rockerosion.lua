@@ -60,7 +60,7 @@ M.SPECK_WL = { 90, 40 } -- down at full folding (10 events: x 2.5 / 2.5 ... 4 ev
 local smoothstep = grid.smoothstep
 
 -- H: 4 m heights (flat, Wf x Hf), mask/Kc: coarse arrays (g.w x g.h), win: optional window { i0, i1, j0, j1 } (4 m)
-function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris, fine)
+function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris, fine, only)
 	local strength = (settings.tune and settings.tune.rockErosion) or 1
 	if strength <= 0 or not mask or not Kc then return end
 	local C, T, MG = fine and M.FINE_CELL or M.CELL, M.TILE, M.MARGIN
@@ -128,7 +128,12 @@ function M.run(H, Wf, Hf, mask, Kc, g, settings, seed, ctx, win, debris, fine)
 					local P, rock, row = M.FINE_PAD, {}, {}
 					for cj = 0, nT - 1 do
 						for ci = 0, nT - 1 do
-							rock[cj * nT + ci + 1] = coarse(mask, max(0, min(mapW, bx + ci * C)), max(0, min(mapH, by + cj * C))) >= 0.3 and 1 or 0
+							local x, y = max(0, min(mapW, bx + ci * C)), max(0, min(mapH, by + cj * C))
+							if only then -- (only around the given nodes: the runnels)
+								rock[cj * nT + ci + 1] = only[floor(y / 4 + 0.5) * Wf + floor(x / 4 + 0.5) + 1] and 1 or 0
+							else
+								rock[cj * nT + ci + 1] = coarse(mask, x, y) >= 0.3 and 1 or 0
+							end
 						end
 					end
 					for cj = 0, nT - 1 do
